@@ -43,6 +43,104 @@ private static void test_load_default_config () {
     assert (config.show_band);
 }
 
+private static string write_temp_config (string content) {
+    try {
+        string dir = DirUtils.make_tmp ("hynm-config-test.XXXXXX");
+        string path = Path.build_filename (dir, "config.json");
+        FileUtils.set_contents (path, content);
+        return path;
+    } catch (FileError e) {
+        error ("Unable to create temp config file: %s", e.message);
+    }
+}
+
+private static void cleanup_temp_config (string path) {
+    FileUtils.remove (path);
+    DirUtils.remove (Path.get_dirname (path));
+}
+
+private static void test_missing_file_uses_defaults () {
+    AppConfig config = AppConfig.load ("/nonexistent/hypr-nm-config-does-not-exist.json");
+    assert (config.window_width == MainWindowUiMetrics.DEFAULT_WINDOW_WIDTH);
+    assert (config.window_height == MainWindowUiMetrics.DEFAULT_WINDOW_HEIGHT);
+    assert (config.layer_shell_layer == LayerShellLayer.OVERLAY);
+    assert (config.log_level == AppLogLevel.INFO);
+    assert (config.anchor_top);
+    assert (config.anchor_right);
+}
+
+private static void test_malformed_and_non_object_json_fallback () {
+    string malformed = write_temp_config ("{ not valid json");
+    AppConfig c1 = AppConfig.load (malformed);
+    assert (c1.window_width == MainWindowUiMetrics.DEFAULT_WINDOW_WIDTH);
+    cleanup_temp_config (malformed);
+
+    string array_root = write_temp_config ("[1, 2, 3]");
+    AppConfig c2 = AppConfig.load (array_root);
+    assert (c2.window_width == MainWindowUiMetrics.DEFAULT_WINDOW_WIDTH);
+    cleanup_temp_config (array_root);
+}
+
+private static void test_oversize_config_rejected () {
+    // MAX_CONFIG_FILE_BYTES is 1 MiB; build a 1 MiB + 64 byte payload.
+    var sb = new StringBuilder.sized (1024 * 1024 + 128);
+    sb.append ("{\"window_width\": 999, \"_comment\": \"");
+    for (int i = 0; i < 1024 * 1024 + 64; i++) {
+        sb.append_c ('a');
+    }
+    sb.append ("\"}");
+    string path = write_temp_config (sb.str);
+
+    Test.expect_message ("hypr-nm.config", LogLevelFlags.LEVEL_WARNING, "*rejected oversize file*");
+    AppConfig cfg = AppConfig.load (path);
+    Test.assert_expected_messages ();
+    assert (cfg.window_width == MainWindowUiMetrics.DEFAULT_WINDOW_WIDTH);
+    cleanup_temp_config (path);
+}
+
+private static void test_invalid_values_and_types_preserve_defaults () {
+    string path = write_temp_config ("""{
+        "window_width": -100,
+        "window_height": "tall",
+        "scan_interval": 0,
+        "pending_wifi_connect_timeout_ms": 12.5,
+        "close_on_connect": "yes",
+        "layer_shell_layer": "invalid-layer",
+        "log_level": "verbose",
+        "position": "bottom-left",
+        "unknown_setting": 123
+    }""");
+
+    Test.expect_message ("hypr-nm.config", LogLevelFlags.LEVEL_WARNING, "*Unknown configuration key 'unknown_setting'*");
+    Test.expect_message ("hypr-nm.config", LogLevelFlags.LEVEL_WARNING, "*'log_level'*");
+    Test.expect_message ("hypr-nm.config", LogLevelFlags.LEVEL_WARNING, "*'layer_shell_layer'*");
+
+    AppConfig cfg = AppConfig.load (path);
+    Test.assert_expected_messages ();
+
+    assert (cfg.window_width == MainWindowUiMetrics.DEFAULT_WINDOW_WIDTH);
+    assert (cfg.window_height == MainWindowUiMetrics.DEFAULT_WINDOW_HEIGHT);
+    assert (cfg.scan_interval == (int) Timeouts.DEFAULT_SCAN_INTERVAL_SECONDS);
+    assert (cfg.pending_wifi_connect_timeout_ms == (int) Timeouts.PENDING_WIFI_CONNECT_TIMEOUT_MS);
+    assert (cfg.close_on_connect);
+    assert (cfg.layer_shell_layer == LayerShellLayer.OVERLAY);
+    assert (cfg.log_level == AppLogLevel.INFO);
+    assert (cfg.anchor_bottom && cfg.anchor_left && !cfg.anchor_top && !cfg.anchor_right);
+
+    cleanup_temp_config (path);
+}
+
+private static void test_deprecated_layer_key_still_applies () {
+    string path = write_temp_config ("{\"layer\": \"top\", \"log_level\": \"debug\"}");
+    Test.expect_message ("hypr-nm.config", LogLevelFlags.LEVEL_WARNING, "*'layer' is deprecated*");
+    AppConfig cfg = AppConfig.load (path);
+    Test.assert_expected_messages ();
+
+    assert (cfg.layer_shell_layer == LayerShellLayer.TOP);
+    assert (cfg.log_level == AppLogLevel.DEBUG);
+    cleanup_temp_config (path);
+}
+
 private static int main (string[] args) {
     if (args.length != 2) {
         error ("Expected the configuration fixture path as the only argument");
@@ -51,5 +149,10 @@ private static int main (string[] args) {
 
     Test.init (ref args);
     Test.add_func ("/config/load-default", test_load_default_config);
+    Test.add_func ("/config/missing-file-defaults", test_missing_file_uses_defaults);
+    Test.add_func ("/config/malformed-json-fallback", test_malformed_and_non_object_json_fallback);
+    Test.add_func ("/config/oversize-rejected", test_oversize_config_rejected);
+    Test.add_func ("/config/invalid-values-preserve-defaults", test_invalid_values_and_types_preserve_defaults);
+    Test.add_func ("/config/deprecated-layer-alias", test_deprecated_layer_key_still_applies);
     return Test.run ();
 }
