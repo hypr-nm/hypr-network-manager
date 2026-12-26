@@ -356,8 +356,10 @@ public class MainWindowWifiSavedEditPage : Gtk.Box, IMainWindowIpEditPage {
 
         string eap_method = this.get_selected_eap_method_key ();
 
-        bool show_identity = eap_method == EapMethod.PEAP || eap_method == EapMethod.TLS |
-            eap_method == EapMethod.TTLS || eap_method == EapMethod.PWD;
+        bool show_identity = eap_method == EapMethod.PEAP
+            || eap_method == EapMethod.TLS
+            || eap_method == EapMethod.TTLS
+            || eap_method == EapMethod.PWD;
         bool show_anonymous_identity = eap_method == EapMethod.PEAP || eap_method == EapMethod.TTLS;
         bool show_domain = eap_method == EapMethod.PEAP || eap_method == EapMethod.TLS;
         bool show_ca_cert = eap_method == EapMethod.PEAP || eap_method == EapMethod.TLS || eap_method == EapMethod.TTLS;
@@ -365,8 +367,9 @@ public class MainWindowWifiSavedEditPage : Gtk.Box, IMainWindowIpEditPage {
         bool show_user_private_key = eap_method == EapMethod.TLS;
         bool show_user_private_key_password = eap_method == EapMethod.TLS;
         bool show_phase2_auth = eap_method == EapMethod.PEAP || eap_method == EapMethod.TTLS;
-        bool show_password = eap_method == EapMethod.PEAP || eap_method == EapMethod.TTLS |
-            eap_method == EapMethod.PWD;
+        bool show_password = eap_method == EapMethod.PEAP
+            || eap_method == EapMethod.TTLS
+            || eap_method == EapMethod.PWD;
 
         if (this.identity_label != null) {
             this.identity_label.set_text (eap_method == EapMethod.TLS ? _("Identity") : _("Username"));

@@ -141,11 +141,11 @@ namespace NmHotspotUtils {
         uint32 candidate,
         GLib.Array<NetworkMask> occupied
     ) {
-        const uint32 candidate_mask = 0xFFFFFF00u;
+        const uint32 CANDIDATE_MASK = 0xFFFFFF00u;
         for (uint i = 0; i < occupied.length; i++) {
             NetworkMask net = occupied.index (i);
-            uint32 common = (candidate_mask < net.mask)
-                ? candidate_mask
+            uint32 common = (CANDIDATE_MASK < net.mask)
+                ? CANDIDATE_MASK
                 : net.mask;
             if ((candidate & common) == (net.network & common)) {
                 return false;

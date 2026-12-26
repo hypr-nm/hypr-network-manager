@@ -67,12 +67,12 @@ public class HyprNetworkManager.UI.Widgets.QrCodeWidget : Gtk.DrawingArea {
     }
 
     private void generate_qr (string text) {
-        uint8[] tempBuffer = new uint8[QRCodeGen.BUFFER_LEN_MAX];
+        uint8[] temp_buffer = new uint8[QRCodeGen.BUFFER_LEN_MAX];
         uint8[] qrcode = new uint8[QRCodeGen.BUFFER_LEN_MAX];
 
         bool success = QRCodeGen.encode_text (
             text,
-            tempBuffer,
+            temp_buffer,
             qrcode,
             QRCodeGen.Ecc.LOW,
             1, 40, QRCodeGen.Mask.AUTO, true

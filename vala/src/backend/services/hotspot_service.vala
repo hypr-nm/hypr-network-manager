@@ -754,8 +754,8 @@ public class HotspotService : GLib.Object {
             log_info (
                 "hotspot-service",
                 resolved_uplink_iface == NetworkInterface.NONE
-                    ? "Automatic hotspot uplink found no active interface; creating the hotspot without an Internet" +
-                        "uplink."
+                    ? "Automatic hotspot uplink found no active interface; "
+                        + "creating the hotspot without an Internet uplink."
                     : "Automatic hotspot uplink selected active interface '%s'.".printf (
                         resolved_uplink_iface));
         }
@@ -1420,8 +1420,13 @@ public class HotspotService : GLib.Object {
         }
         for (int i = 0; i < name.length; i++) {
             char c = name[i];
-            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' |
-                c == '-')) {
+            bool is_valid_char = (c >= 'a' && c <= 'z')
+                || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9')
+                || c == '_'
+                || c == '.'
+                || c == '-';
+            if (!is_valid_char) {
                 return false;
             }
         }

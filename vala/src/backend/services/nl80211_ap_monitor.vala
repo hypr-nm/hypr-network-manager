@@ -89,7 +89,7 @@ public class Nl80211ApMonitor : GLib.Object {
         }
 
         uint elapsed = 0;
-        const uint step = Timeouts.AP_MONITOR_POLL_INTERVAL_MS;
+        const uint STEP = Timeouts.AP_MONITOR_POLL_INTERVAL_MS;
         while (elapsed < timeout_ms) {
             try {
                 if ((yield query_active (iface, cancellable)) != 0) {
@@ -101,8 +101,8 @@ public class Nl80211ApMonitor : GLib.Object {
                 log_debug ("nl80211-ap-monitor", "AP-state query failed: " + e.message);
             }
 
-            yield async_sleep (step);
-            elapsed += step;
+            yield async_sleep (STEP);
+            elapsed += STEP;
         }
         return false;
     }

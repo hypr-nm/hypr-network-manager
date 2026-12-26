@@ -376,8 +376,8 @@ public class NmVpnClient : GLib.Object {
 
         if (vpn_conn is NM.RemoteConnection) {
             try {
-                var s_name = (vpn_conn.get_setting_by_name (NM.SettingWireGuard.SETTING_NAME) != null |
-                    vpn_conn.is_type ("wireguard"))
+                var s_name = (vpn_conn.get_setting_by_name (NM.SettingWireGuard.SETTING_NAME) != null
+                    || vpn_conn.is_type ("wireguard"))
                     ? NM.SettingWireGuard.SETTING_NAME
                     : NM.SettingVpn.SETTING_NAME;
                 var secrets = yield ((NM.RemoteConnection)vpn_conn).get_secrets_async (s_name, cancellable);
