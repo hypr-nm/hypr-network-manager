@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: hypr-network-manager\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-13 20:47+0300\n"
+"POT-Creation-Date: 2026-12-26 17:49+0300\n"
 "PO-Revision-Date: 2026-05-08 14:58+0200\n"
 "Last-Translator:  <blaskoazzolaaaron[at]gmail[dot]com>\n"
 "Language-Team: Italian <tp@lists.linux.it>\n"
@@ -26,7 +26,7 @@ msgid "Networking is disabled"
 msgstr "Connessione disabilitata"
 
 #: vala/src/backend/nm_status_formatter.vala:45
-#: vala/src/ui/main_window.vala:434
+#: vala/src/ui/main_window.vala:453
 #: vala/src/ui/pages/ethernet/main_window_ethernet_details_page.vala:125
 #: vala/src/ui/pages/ethernet/main_window_ethernet_page_builder.vala:61
 msgid "Ethernet"
@@ -68,7 +68,7 @@ msgstr "Disconnesso"
 msgid "Not connected to any network"
 msgstr "Non connesso ad alcuna rete"
 
-#: vala/src/backend/services/wifi_scanner_service.vala:150
+#: vala/src/backend/services/wifi_scanner_service.vala:287
 #, c-format
 msgid "Hidden network %u"
 msgstr "Rete nascosta %u"
@@ -91,12 +91,11 @@ msgstr "Sovrascrivi la verbosità per il debug"
 
 #: vala/src/main.vala:46
 msgid "Run without showing the window initially"
-msgstr ""
+msgstr "Avvia senza mostrare inizialmente la finestra"
 
 #: vala/src/main.vala:47
-#, fuzzy
 msgid "Quit the running application"
-msgstr "Esci dal demone attualmente attivo"
+msgstr "Esci dall'applicazione in esecuzione"
 
 #: vala/src/main.vala:48
 msgid "Print version information"
@@ -106,30 +105,28 @@ msgstr "Stampa informazioni sulla versione"
 msgid "- hypr-network-manager: A network manager for Hyprland"
 msgstr "- hypr-network-manager: Un gestore di connessioni per Hyprland"
 
-#: vala/src/models/network_update_requests.vala:191
+#: vala/src/models/network_update_requests.vala:192
 #: vala/src/ui/utils/main_window_vpn_request_builder.vala:30
-#, fuzzy
 msgid "IP settings are required."
-msgstr "Richieste impostazioni IP."
+msgstr "Le impostazioni IP sono obbligatorie."
 
-#: vala/src/models/network_update_requests.vala:224
+#: vala/src/models/network_update_requests.vala:225
 msgid "WireGuard interface name is required (e.g. wg0)."
 msgstr "Richiesto il nome di un'interfaccia WireGuard (es. wg0)."
 
-#: vala/src/models/network_update_requests.vala:229
+#: vala/src/models/network_update_requests.vala:230
 msgid "WireGuard requires public key and endpoint host for all peers."
 msgstr ""
-"WireGuard richiede una chiave pubblica ed un indirizzo host per ogni "
-"peerpares."
+"WireGuard richiede una chiave pubblica e un host endpoint per tutti i peer."
 
-#: vala/src/models/network_update_requests.vala:260
+#: vala/src/models/network_update_requests.vala:261
 msgid "OpenVPN remote is required."
 msgstr "Richiesto un remote OpenVPN."
 
 #: vala/src/models/wifi_security_mode.vala:47
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:510
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:517
 #: vala/src/ui/pages/wifi/main_window_wifi_details_page.vala:64
-#: vala/src/ui/views/hotspot_section_view.vala:257
+#: vala/src/ui/views/hotspot_section_view.vala:250
 msgid "Open"
 msgstr "Aperta"
 
@@ -139,12 +136,12 @@ msgid "WPA/WPA2 Personal"
 msgstr "WPA/WPA2 Personal"
 
 #: vala/src/models/wifi_security_mode.vala:51
-#: vala/src/ui/views/hotspot_section_view.vala:255
+#: vala/src/ui/views/hotspot_section_view.vala:248
 msgid "WPA3 Personal"
 msgstr "WPA3 Personal"
 
 #: vala/src/models/wifi_security_mode.vala:53
-#: vala/src/ui/views/hotspot_section_view.vala:256
+#: vala/src/ui/views/hotspot_section_view.vala:249
 msgid "WPA2/WPA3 Personal"
 msgstr "WPA2/WPA3 Personal"
 
@@ -154,15 +151,13 @@ msgstr "WEP (Legacy)"
 
 #: vala/src/models/wifi_security_mode.vala:128
 msgid "WEP key must be 5 or 13 ASCII characters, or 10 or 26 hex digits"
-msgstr ""
+msgstr "La chiave WEP deve contenere 5 o 13 caratteri ASCII, oppure 10 o 26 cifre esadecimali"
 
 #: vala/src/models/wifi_security_mode.vala:130
-#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:116
-#, fuzzy, c-format
+#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:408
+#, c-format
 msgid "Password must be at least %d characters"
-msgstr ""
-"La password deve avere almeno %d caratteri per il livello di sicurezza "
-"scelto."
+msgstr "La password deve contenere almeno %d caratteri"
 
 #: vala/src/ui/formatters/network_device_formatter.vala:27
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:43
@@ -181,14 +176,12 @@ msgid "Preparing"
 msgstr "Preparando…"
 
 #: vala/src/ui/formatters/network_device_formatter.vala:35
-#, fuzzy
 msgid "Configuring"
-msgstr "Configurazione DNS"
+msgstr "Configurazione"
 
 #: vala/src/ui/formatters/network_device_formatter.vala:37
-#, fuzzy
 msgid "Auth required"
-msgstr "SSID richiesto"
+msgstr "Autenticazione richiesta"
 
 #: vala/src/ui/formatters/network_device_formatter.vala:39
 msgid "IP configuring"
@@ -214,18 +207,17 @@ msgstr "Connesso"
 
 #: vala/src/ui/formatters/network_device_formatter.vala:47
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:50
-#, fuzzy
 msgid "Disconnecting"
-msgstr "Disconnettendo…"
+msgstr "Disconnessione"
 
 #: vala/src/ui/formatters/network_device_formatter.vala:49
 msgid "Failed"
 msgstr "Fallito"
 
 #: vala/src/ui/formatters/network_device_formatter.vala:51
-#, fuzzy, c-format
+#, c-format
 msgid "State %d"
-msgstr "Stato %u"
+msgstr "Stato %d"
 
 #: vala/src/ui/formatters/wifi_signal_levels.vala:54
 msgid "Excellent"
@@ -247,112 +239,146 @@ msgstr "Debole"
 msgid "Very Weak"
 msgstr "Molto Debole"
 
-#: vala/src/ui/controllers/ethernet/main_window_ethernet_controller.vala:172
-#, fuzzy, c-format
+#: vala/src/ui/controllers/ethernet/main_window_ethernet_connection_controller.vala:171
+#, c-format
+msgid "Ethernet disconnect failed: %s"
+msgstr "Disconnessione Ethernet fallita: %s"
+
+#: vala/src/ui/controllers/ethernet/main_window_ethernet_connection_controller.vala:192
+#, c-format
+msgid "Ethernet connect failed: %s"
+msgstr "Connessione Ethernet fallita: %s"
+
+#: vala/src/ui/controllers/ethernet/main_window_ethernet_controller.vala:198
+#, c-format
 msgid "Ethernet refresh failed: %s"
-msgstr "Errore di aggiornamento VPN: %s"
+msgstr "Aggiornamento Ethernet fallito: %s"
 
-#: vala/src/ui/controllers/ethernet/main_window_ethernet_controller.vala:224
-#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:166
+#: vala/src/ui/controllers/ethernet/main_window_ethernet_controller.vala:250
+#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:223
 #: vala/src/ui/controllers/wifi/main_window_wifi_details_edit_controller.vala:278
-#, fuzzy, c-format
+#, c-format
 msgid "Apply failed: %s"
-msgstr "Rimossione fallita: %s"
+msgstr "Applicazione delle modifiche fallita: %s"
 
-#: vala/src/ui/controllers/ethernet/main_window_ethernet_controller.vala:243
+#: vala/src/ui/controllers/ethernet/main_window_ethernet_controller.vala:269
 #: vala/src/ui/controllers/wifi/main_window_wifi_details_edit_controller.vala:299
-#, fuzzy, c-format
+#, c-format
 msgid "Disconnect before reconnect failed: %s"
-msgstr "Disconnessione fallita: %s"
+msgstr "Disconnessione prima della riconnessione fallita: %s"
 
-#: vala/src/ui/controllers/ethernet/main_window_ethernet_controller.vala:260
+#: vala/src/ui/controllers/ethernet/main_window_ethernet_controller.vala:286
 #: vala/src/ui/controllers/wifi/main_window_wifi_details_edit_controller.vala:185
-#, fuzzy, c-format
+#, c-format
 msgid "Reconnect after edit failed: %s"
-msgstr "Connessione fallita: %s"
+msgstr "Riconnessione dopo la modifica fallita: %s"
 
-#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:101
+#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:245
+#, c-format
+msgid "Failed to save hotspot configuration: %s"
+msgstr "Salvataggio della configurazione hotspot fallito: %s"
+
+#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:293
+#, c-format
+msgid "Failed to enable hotspot: %s"
+msgstr "Attivazione dell'hotspot fallita: %s"
+
+#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:325
+#, c-format
+msgid "Failed to disable hotspot: %s"
+msgstr "Disattivazione dell'hotspot fallita: %s"
+
+#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:393
 msgid "SSID cannot be empty"
-msgstr ""
+msgstr "L'SSID non può essere vuoto"
 
-#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:104
+#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:396
 #, c-format
 msgid "SSID cannot exceed %d bytes"
-msgstr ""
+msgstr "L'SSID non può superare %d byte"
 
-#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:112
+#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:404
 msgid "A 64-character WPA-PSK must contain only hexadecimal digits"
-msgstr ""
+msgstr "Una chiave WPA-PSK di 64 caratteri deve contenere solo cifre esadecimali"
 
-#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:122
+#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:414
 #, c-format
 msgid "Password cannot exceed %d characters"
-msgstr ""
+msgstr "La password non può superare %d caratteri"
 
-#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:130
+#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:422
 msgid "Password contains invalid characters"
-msgstr ""
+msgstr "La password contiene caratteri non validi"
 
-#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:141
+#: vala/src/ui/controllers/hotspot/main_window_hotspot_controller.vala:433
 msgid "AP and uplink interfaces cannot be the same"
-msgstr ""
+msgstr "Le interfacce AP e uplink non possono essere uguali"
 
-#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:86
-#, fuzzy, c-format
+#: vala/src/ui/controllers/main_window_flight_mode_controller.vala:177
+#, c-format
+msgid "Could not toggle flight mode: %s"
+msgstr "Impossibile cambiare la modalità aereo: %s"
+
+#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:98
+#, c-format
 msgid "Could not load saved networks: %s"
-msgstr "Impossibile aggiornare la connessione automatica: %s"
+msgstr "Impossibile caricare le reti salvate: %s"
 
-#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:131
-#, fuzzy, c-format
+#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:146
+#, c-format
 msgid "Could not load ethernet profiles: %s"
-msgstr "Nessun profilo Ethernet salvato"
+msgstr "Impossibile caricare i profili Ethernet: %s"
 
-#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:156
+#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:174
 #, c-format
 msgid "Could not load saved profile settings: %s"
-msgstr ""
+msgstr "Impossibile caricare le impostazioni del profilo salvato: %s"
 
-#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:199
-#, fuzzy, c-format
+#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:223
+#, c-format
 msgid "Save profile failed: %s"
-msgstr "Profilo Salvato: %s"
+msgstr "Salvataggio del profilo fallito: %s"
 
-#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:221
-#, fuzzy, c-format
+#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:245
+#, c-format
 msgid "Save network settings failed: %s"
-msgstr "Errore nell'aggiungere la rete nascosta: %s"
+msgstr "Salvataggio delle impostazioni di rete fallito: %s"
 
-#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:249
-#, fuzzy, c-format
+#: vala/src/ui/controllers/profiles/main_window_profiles_controller.vala:276
+#, c-format
 msgid "Could not delete saved network: %s"
-msgstr "Impossibile aggiornare la connessione automatica: %s"
+msgstr "Impossibile eliminare la rete salvata: %s"
 
-#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:188
-#, fuzzy, c-format
+#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:252
+#, c-format
 msgid "Setup failed: %s"
-msgstr "Rimossione fallita: %s"
+msgstr "Configurazione fallita: %s"
 
-#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:213
-#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:262
+#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:282
+#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:337
 #, c-format
 msgid "VPN disconnect failed: %s"
 msgstr "Errore di disconnessione VPN: %s"
 
-#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:235
-#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:284
+#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:305
+#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:360
 #, c-format
 msgid "VPN connect failed: %s"
 msgstr "Errore di connessione VPN: %s"
 
-#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:309
+#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:390
 #, c-format
 msgid "VPN delete failed: %s"
-msgstr "Errore di connessione VPN: %s"
+msgstr "Errore di eliminazione VPN: %s"
 
-#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:349
+#: vala/src/ui/controllers/vpn/main_window_vpn_controller.vala:457
 #, c-format
 msgid "VPN refresh failed: %s"
 msgstr "Errore di aggiornamento VPN: %s"
+
+#: vala/src/ui/controllers/wifi/main_window_wifi_connection_controller.vala:187
+msgid "Connection timed out."
+msgstr "Tempo di connessione scaduto."
 
 #: vala/src/ui/controllers/wifi/main_window_wifi_connection_controller.vala:202
 #: vala/src/ui/controllers/wifi/main_window_wifi_connection_controller.vala:236
@@ -363,7 +389,7 @@ msgstr "Connessione fallita: %s"
 #: vala/src/ui/controllers/wifi/main_window_wifi_connection_controller.vala:226
 #, c-format
 msgid "Connect failed: %s. Reconnect to previous network failed: %s"
-msgstr "Errore di connessione: %s. Riconnesso alla rete precedente: %s"
+msgstr "Errore di connessione: %s. Riconnessione alla rete precedente fallita: %s"
 
 #: vala/src/ui/controllers/wifi/main_window_wifi_connection_controller.vala:263
 #, c-format
@@ -380,39 +406,39 @@ msgstr "Disconnessione fallita: %s"
 msgid "Could not update auto-connect: %s"
 msgstr "Impossibile aggiornare la connessione automatica: %s"
 
-#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:297
+#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:344
 msgid "Connection failed or interrupted."
 msgstr "Connessione fallita o interrotta."
 
-#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:307
+#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:354
 msgid "Connection failed."
 msgstr "Connessione fallita."
 
-#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:358
-#, fuzzy, c-format
+#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:426
+#, c-format
 msgid "Could not toggle Wi-Fi: %s"
-msgstr "Impossibile aggiornare la connessione automatica: %s"
+msgstr "Impossibile cambiare lo stato del Wi-Fi: %s"
 
-#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:374
+#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:442
 msgid "SSID is required."
 msgstr "L'SSID è obbligatorio."
 
-#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:378
-#: vala/src/ui/views/wifi_section_view.vala:468
+#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:446
+#: vala/src/ui/views/wifi_section_view.vala:473
 msgid "Select a Wi-Fi radio."
-msgstr ""
+msgstr "Seleziona una radio Wi-Fi."
 
-#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:411
+#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:479
 #, c-format
 msgid "Add hidden network failed: %s"
 msgstr "Errore nell'aggiungere la rete nascosta: %s"
 
-#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:515
+#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:583
 #, c-format
 msgid "Could not read Wi-Fi password: %s"
-msgstr ""
+msgstr "Impossibile leggere la password Wi-Fi: %s"
 
-#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:516
+#: vala/src/ui/controllers/wifi/main_window_wifi_controller.vala:584
 msgid "Cannot share: password is empty"
 msgstr "Impossibile condividere: password vuota"
 
@@ -420,50 +446,51 @@ msgstr "Impossibile condividere: password vuota"
 msgid ""
 "Reconnect after edit timed out while waiting for disconnect to complete."
 msgstr ""
+"Tempo scaduto durante la riconnessione dopo la modifica in attesa del "
+"completamento della disconnessione."
 
 #: vala/src/ui/interfaces/main_window_network_details_page.vala:35
 msgid "Loading"
 msgstr "Carico…"
 
-#: vala/src/ui/main_window.vala:73
+#: vala/src/ui/main_window.vala:78
 msgid "Network Manager"
 msgstr "Gestore di rete"
 
-#: vala/src/ui/main_window.vala:251
+#: vala/src/ui/main_window.vala:267
 #: vala/src/ui/pages/wifi/main_window_wifi_page_builder.vala:86
 msgid "Refresh Wi-Fi networks"
 msgstr "Aggiorna reti WiFi"
 
-#: vala/src/ui/main_window.vala:254 vala/src/ui/main_window.vala:274
+#: vala/src/ui/main_window.vala:270 vala/src/ui/main_window.vala:290
 msgid "Refresh unavailable while flight mode is on"
-msgstr ""
+msgstr "Aggiornamento non disponibile con modalità aereo attiva"
 
-#: vala/src/ui/main_window.vala:256
+#: vala/src/ui/main_window.vala:272
 msgid "Refresh unavailable while Wi-Fi is off"
-msgstr ""
+msgstr "Aggiornamento non disponibile con Wi-Fi disattivato"
 
-#: vala/src/ui/main_window.vala:273
+#: vala/src/ui/main_window.vala:289
 #: vala/src/ui/pages/ethernet/main_window_ethernet_page_builder.vala:73
 msgid "Refresh Ethernet devices"
 msgstr "Aggiorna dispotivi Ethernet"
 
-#: vala/src/ui/main_window.vala:433
+#: vala/src/ui/main_window.vala:452
 #: vala/src/ui/pages/wifi/main_window_wifi_page_builder.vala:65
 msgid "Wi-Fi"
 msgstr "WiFi"
 
-#: vala/src/ui/main_window.vala:435
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:252
-#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:62
+#: vala/src/ui/main_window.vala:454
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:253
+#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:63
 msgid "VPN"
 msgstr "VPN"
 
-#: vala/src/ui/main_window.vala:516
-#, fuzzy
+#: vala/src/ui/main_window.vala:537
 msgid "Turn off flight mode"
-msgstr "Disattiva la modalità aereo."
+msgstr "Disattiva la modalità aereo"
 
-#: vala/src/ui/main_window.vala:516
+#: vala/src/ui/main_window.vala:538
 #: vala/src/ui/widgets/main_window_tabs_menu.vala:82
 msgid "Turn on flight mode"
 msgstr "Attiva la modalità aereo"
@@ -477,7 +504,7 @@ msgstr "Interfaccia"
 #: vala/src/ui/pages/ethernet/main_window_ethernet_details_page.vala:48
 #: vala/src/ui/pages/profiles/main_window_profiles_details_page.vala:59
 #: vala/src/ui/pages/profiles/main_window_profiles_details_page.vala:150
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:469
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:476
 msgid "Profile"
 msgstr "Profilo"
 
@@ -511,9 +538,8 @@ msgid "Device Path"
 msgstr "Percorso del dispositivo"
 
 #: vala/src/ui/pages/ethernet/main_window_ethernet_details_page.vala:60
-#, fuzzy
 msgid "State ID"
-msgstr "Stato"
+msgstr "ID stato"
 
 #: vala/src/ui/pages/ethernet/main_window_ethernet_details_page.vala:66
 #: vala/src/ui/pages/ethernet/main_window_ethernet_row_builder.vala:82
@@ -524,7 +550,7 @@ msgstr "Aggiorno…"
 #: vala/src/ui/pages/ethernet/main_window_ethernet_details_page.vala:69
 #: vala/src/ui/pages/ethernet/main_window_ethernet_row_builder.vala:85
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:82
-#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:194
+#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:196
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:462
 msgid "Disconnect"
 msgstr "Disconnetti"
@@ -533,11 +559,11 @@ msgstr "Disconnetti"
 #: vala/src/ui/pages/ethernet/main_window_ethernet_details_page.vala:135
 #: vala/src/ui/pages/ethernet/main_window_ethernet_row_builder.vala:87
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:85
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:262
-#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:194
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:263
+#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:196
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:466
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:592
-#: vala/src/ui/views/wifi_section_view.vala:402
+#: vala/src/ui/views/wifi_section_view.vala:407
 msgid "Connect"
 msgstr "Connetti"
 
@@ -548,32 +574,32 @@ msgstr "Nessun Profilo"
 
 #: vala/src/ui/pages/ethernet/main_window_ethernet_details_page.vala:145
 #: vala/src/ui/pages/profiles/main_window_profiles_details_page.vala:75
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:272
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:273
 #: vala/src/ui/pages/wifi/main_window_wifi_details_page.vala:154
 msgid "Edit"
 msgstr "Modifica"
 
 #: vala/src/ui/pages/ethernet/main_window_ethernet_details_page.vala:166
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:303
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:304
 #: vala/src/ui/pages/wifi/main_window_wifi_details_page.vala:184
 msgid "Basic"
 msgstr "Base"
 
 #: vala/src/ui/pages/ethernet/main_window_ethernet_details_page.vala:167
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:304
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:305
 #: vala/src/ui/pages/wifi/main_window_wifi_details_page.vala:185
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:184
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:189
 msgid "Advanced"
 msgstr "Avanzato"
 
 #: vala/src/ui/pages/ethernet/main_window_ethernet_details_page.vala:168
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:305
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:306
 #: vala/src/ui/pages/wifi/main_window_wifi_details_page.vala:186
 msgid "IP"
 msgstr "IP"
 
 #: vala/src/ui/pages/ethernet/main_window_ethernet_edit_page.vala:46
-#: vala/src/ui/pages/vpn/main_window_vpn_edit_page.vala:59
+#: vala/src/ui/pages/vpn/main_window_vpn_edit_page.vala:61
 #: vala/src/ui/pages/wifi/main_window_wifi_edit_page.vala:48
 #, c-format
 msgid "Edit: %s"
@@ -589,13 +615,13 @@ msgid "Edit Ethernet"
 msgstr "Gestisci Ethernet"
 
 #: vala/src/ui/pages/ethernet/main_window_ethernet_edit_page.vala:162
-#: vala/src/ui/pages/vpn/main_window_vpn_edit_page.vala:266
+#: vala/src/ui/pages/vpn/main_window_vpn_edit_page.vala:275
 #: vala/src/ui/pages/wifi/main_window_wifi_edit_page.vala:207
 msgid "Apply"
 msgstr "Applica"
 
 #: vala/src/ui/pages/ethernet/main_window_ethernet_page_builder.vala:68
-#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:69
+#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:70
 #: vala/src/ui/pages/wifi/main_window_wifi_page_builder.vala:81
 msgid "Refresh"
 msgstr "Aggiorna"
@@ -612,14 +638,14 @@ msgstr "Modalità aereo attiva"
 #: vala/src/ui/pages/ethernet/main_window_ethernet_row_builder.vala:115
 #: vala/src/ui/pages/profiles/main_window_profiles_page.vala:253
 #: vala/src/ui/pages/profiles/main_window_profiles_page.vala:343
-#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:211
+#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:213
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:326
 msgid "Details"
 msgstr "Dettagli"
 
 #: vala/src/ui/pages/profiles/main_window_profiles_details_page.vala:84
 #: vala/src/ui/pages/profiles/main_window_profiles_page.vala:262
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:281
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:282
 msgid "Delete"
 msgstr "Elimina"
 
@@ -628,14 +654,14 @@ msgid "Wi-Fi profile"
 msgstr "Profilo WiFi"
 
 #: vala/src/ui/pages/profiles/main_window_profiles_details_page.vala:123
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:471
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:478
 msgid "Profile Name"
 msgstr "Nome del Profilo"
 
 #: vala/src/ui/pages/profiles/main_window_profiles_details_page.vala:127
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:482
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:489
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:530
-#: vala/src/ui/views/wifi_section_view.vala:372
+#: vala/src/ui/views/wifi_section_view.vala:377
 msgid "SSID"
 msgstr "SSID"
 
@@ -653,8 +679,8 @@ msgstr "Profilo Ethernet"
 #. Security Mode col
 #: vala/src/ui/pages/profiles/main_window_profiles_details_page.vala:169
 #: vala/src/ui/pages/wifi/main_window_wifi_details_page.vala:64
-#: vala/src/ui/views/hotspot_section_view.vala:249
-#: vala/src/ui/views/wifi_section_view.vala:385
+#: vala/src/ui/views/hotspot_section_view.vala:242
+#: vala/src/ui/views/wifi_section_view.vala:390
 msgid "Security"
 msgstr "Sicurezza"
 
@@ -711,7 +737,6 @@ msgstr "DNS IPv6 configurato"
 
 #: vala/src/ui/pages/profiles/main_window_profiles_page.vala:59
 #: vala/src/ui/widgets/main_window_tabs_menu.vala:44
-#, fuzzy
 msgid "Profiles"
 msgstr "Profili"
 
@@ -725,15 +750,15 @@ msgstr "Cerca profili Ethernet"
 
 #: vala/src/ui/pages/profiles/main_window_profiles_page.vala:173
 #: vala/src/ui/pages/profiles/main_window_profiles_page.vala:359
-#, fuzzy, c-format
+#, c-format
 msgid "Wi-Fi (%d)"
-msgstr "WiFi · %s"
+msgstr "Wi-Fi (%d)"
 
 #: vala/src/ui/pages/profiles/main_window_profiles_page.vala:176
 #: vala/src/ui/pages/profiles/main_window_profiles_page.vala:360
-#, fuzzy, c-format
+#, c-format
 msgid "Ethernet (%d)"
-msgstr "Ethernet: %s"
+msgstr "Ethernet (%d)"
 
 #: vala/src/ui/pages/profiles/main_window_profiles_page.vala:202
 msgid "No saved Wi-Fi profiles"
@@ -761,176 +786,170 @@ msgstr "Dispositivo Ethernet"
 msgid "Profile: %s"
 msgstr "Profilo: %s"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:370
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:375
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:546
 msgid "Identity"
 msgstr "Identità"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:370
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:521
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:190
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:216
-#, fuzzy
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:375
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:528
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:191
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:217
 msgid "Username"
 msgstr "Nome utente"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:440
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:447
 msgid "Edit Saved Profile"
 msgstr "Gestisci Reti Salvate"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:493
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:500
 #: vala/src/ui/pages/wifi/main_window_wifi_details_page.vala:85
 msgid "BSSID"
 msgstr "BSSID"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:504
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:511
 msgid "Security Mode"
 msgstr "Modalità di sicurezza"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:511
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:518
 msgid "WPA/WPA2 Personal (PSK)"
 msgstr "WPA/WPA2 Personal (PSK)"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:512
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:519
 msgid "WPA3 Personal (SAE)"
 msgstr "WPA3 Personal (SAE)"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:513
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:520
 msgid "Enhanced Open (OWE)"
 msgstr "Aperta migliorata (OWE)"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:514
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:521
 msgid "WEP"
 msgstr "WEP"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:515
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:522
 msgid "WPA/WPA2 Enterprise (802.1X)"
 msgstr "WPA/WPA2 Enterprise (802.1X)"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:532
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:539
 msgid "Anonymous identity"
 msgstr "Identità anonima"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:543
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:550
 msgid "Domain"
 msgstr "Dominio"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:554
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:561
 msgid "CA cert"
 msgstr "Certificato CA"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:565
-#, fuzzy
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:572
 msgid "CA cert password"
 msgstr "Password del cert. CA"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:579
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:586
 msgid "User cert"
 msgstr "Certificato utente"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:590
-#, fuzzy
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:597
 msgid "User cert password"
 msgstr "Password del cert. utente"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:604
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:611
 msgid "User private key"
 msgstr "Chiave privata utente"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:615
-#, fuzzy
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:622
 msgid "User privkey password"
 msgstr "Password della chiave privata utente"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:629
-#, fuzzy
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:636
 msgid "Method"
 msgstr "Metodo"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:635
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:642
 msgid "PEAP"
 msgstr "PEAP"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:636
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:643
 msgid "TLS"
 msgstr "TLS"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:637
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:644
 msgid "TTLS"
 msgstr "TTLS"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:638
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:645
 msgid "PWD"
 msgstr "PWD"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:644
-#, fuzzy
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:651
 msgid "Inner authentication"
 msgstr "Autenticazione interna"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:650
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:657
 msgid "MSCHAPv2"
 msgstr "MSCHAPv2"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:651
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:658
 msgid "MD5"
 msgstr "MD5"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:652
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:659
 msgid "GTC"
 msgstr "GTC"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:653
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:660
 msgid "PAP"
 msgstr "PAP"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:654
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:661
 msgid "CHAP"
 msgstr "CHAP"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:671
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:678
 msgid "Access"
 msgstr "Acceso"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:673
-#: vala/src/ui/pages/vpn/main_window_vpn_edit_page.vala:203
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:680
+#: vala/src/ui/pages/vpn/main_window_vpn_edit_page.vala:212
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:905
 msgid "Connect automatically"
 msgstr "Connetti automaticamente"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:677
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:684
 msgid "Available to all users"
 msgstr "Disponibile per ogni utente"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:684
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:40
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:139
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:691
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:41
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:142
 msgid "Authentication"
 msgstr "Autenticazione"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:709
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:192
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:218
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:717
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:193
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:219
 #: vala/src/ui/pages/wifi/main_window_wifi_edit_page.vala:125
 #: vala/src/ui/pages/wifi/main_window_wifi_edit_page.vala:135
-#: vala/src/ui/views/hotspot_section_view.vala:209
-#: vala/src/ui/views/hotspot_section_view.vala:387
-#: vala/src/ui/views/wifi_section_view.vala:411
+#: vala/src/ui/views/hotspot_section_view.vala:202
+#: vala/src/ui/views/hotspot_section_view.vala:382
+#: vala/src/ui/views/wifi_section_view.vala:416
 msgid "Password"
 msgstr "Password"
 
-#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:785
+#: vala/src/ui/pages/profiles/main_window_wifi_saved_edit_page.vala:793
 msgid "Save"
 msgstr "Salva"
 
 #: vala/src/ui/pages/vpn/main_window_vpn_add_page.vala:48
-#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:80
+#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:81
 msgid "Add VPN"
 msgstr "Aggiungi VPN"
 
 #: vala/src/ui/pages/vpn/main_window_vpn_add_page.vala:65
 msgid "Choose a VPN type:"
-msgstr ""
+msgstr "Scegli un tipo di VPN:"
 
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:37
 msgid "Set"
@@ -939,7 +958,7 @@ msgstr "Stabilisci"
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:37
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:145
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:149
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:187
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:188
 msgid "Not set"
 msgstr "Non configurato"
 
@@ -950,7 +969,7 @@ msgstr "Connetto…"
 
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:67
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:114
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:65
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:67
 msgid "Name"
 msgstr "Nome"
 
@@ -968,9 +987,9 @@ msgid "Service"
 msgstr "Servizio"
 
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:141
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:201
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:202
 msgid "Private key"
-msgstr "Chiave private"
+msgstr "Chiave privata"
 
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:144
 msgid "Listen port"
@@ -987,7 +1006,7 @@ msgstr "Percorsi dei peer"
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:157
 #, c-format
 msgid "Peer %d"
-msgstr "Perr %d"
+msgstr "Peer %d"
 
 #: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:159
 #: vala/src/ui/pages/vpn/main_window_vpn_peer_edit_page.vala:96
@@ -1009,62 +1028,59 @@ msgstr "IP Consentiti"
 msgid "Preshared Key"
 msgstr "Chiave pre-condivisa"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:184
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:115
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:185
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:118
 msgid "Remote"
 msgstr "Remoto"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:186
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:187
 #: vala/src/ui/pages/vpn/main_window_vpn_peer_edit_page.vala:120
 msgid "Port"
 msgstr "Porta"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:189
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:190
 msgid "Protocol"
 msgstr "Protocollo"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:195
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:196
 msgid "CA certificate"
 msgstr "Certificato CA"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:198
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:199
 msgid "Client certificate"
 msgstr "Certificato cliente"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:204
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:205
 msgid "TLS auth key"
 msgstr "Chiave di autenticazione TLS"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:206
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:207
 msgid "Cipher"
 msgstr "Cifratura"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:207
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:208
 msgid "Auth"
 msgstr "Autenticazione"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:215
+#: vala/src/ui/pages/vpn/main_window_vpn_details_page.vala:216
 #: vala/src/ui/utils/main_window_ip_edit_form_builder.vala:202
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:33
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:34
 msgid "Gateway"
 msgstr "Gateway"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_edit_page.vala:177
-#, fuzzy
+#: vala/src/ui/pages/vpn/main_window_vpn_edit_page.vala:186
 msgid "Edit VPN"
-msgstr "Modifica"
+msgstr "Modifica VPN"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:74
-#, fuzzy
+#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:75
 msgid "Refresh VPN profiles"
 msgstr "Aggiorna profili VPN"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:88
-#, fuzzy
+#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:89
 msgid "Add new VPN profile"
-msgstr "Aggiungi profilo VPN"
+msgstr "Aggiungi nuovo profilo VPN"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:124
+#: vala/src/ui/pages/vpn/main_window_vpn_page_builder.vala:126
 msgid "No VPN profiles found"
 msgstr "Nessun profilo VPN trovato"
 
@@ -1095,25 +1111,23 @@ msgstr "La porta dell'endpoint deve essere un numero tra 1 e 65535."
 #: vala/src/ui/pages/vpn/main_window_vpn_setup_page.vala:62
 #, c-format
 msgid "Setup %s"
-msgstr ""
+msgstr "Configura %s"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_setup_page.vala:91
-#, fuzzy
+#: vala/src/ui/pages/vpn/main_window_vpn_setup_page.vala:92
 msgid "Connection name is required."
-msgstr "Richiesto il nome della connessione."
+msgstr "Il nome della connessione è obbligatorio."
 
-#: vala/src/ui/pages/vpn/main_window_vpn_setup_page.vala:131
+#: vala/src/ui/pages/vpn/main_window_vpn_setup_page.vala:132
 msgid "Setup VPN"
-msgstr ""
+msgstr "Configura VPN"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_setup_page.vala:159
-#, fuzzy
+#: vala/src/ui/pages/vpn/main_window_vpn_setup_page.vala:160
 msgid "Connection Name"
-msgstr "Connessione fallita."
+msgstr "Nome della connessione"
 
-#: vala/src/ui/pages/vpn/main_window_vpn_setup_page.vala:217
+#: vala/src/ui/pages/vpn/main_window_vpn_setup_page.vala:218
 msgid "Create"
-msgstr ""
+msgstr "Crea"
 
 #: vala/src/ui/pages/wifi/main_window_wifi_details_page.vala:53
 msgid "Connection Status"
@@ -1158,7 +1172,7 @@ msgstr "Canale"
 
 #. Band col
 #: vala/src/ui/pages/wifi/main_window_wifi_details_page.vala:82
-#: vala/src/ui/views/hotspot_section_view.vala:270
+#: vala/src/ui/views/hotspot_section_view.vala:263
 msgid "Band"
 msgstr "Banda"
 
@@ -1196,7 +1210,7 @@ msgid "Add Network"
 msgstr "Aggiungi rete"
 
 #: vala/src/ui/pages/wifi/main_window_wifi_page_builder.vala:77
-#: vala/src/ui/views/wifi_section_view.vala:315
+#: vala/src/ui/views/wifi_section_view.vala:320
 msgid "Add Hidden Network"
 msgstr "Aggiungi rete nascosta"
 
@@ -1205,7 +1219,7 @@ msgid "Other Networks"
 msgstr "Altre reti"
 
 #: vala/src/ui/pages/wifi/main_window_wifi_page_builder.vala:170
-#: vala/src/ui/views/wifi_section_view.vala:796
+#: vala/src/ui/views/wifi_section_view.vala:804
 msgid "No Wi-Fi networks found"
 msgstr "Nessuna rete WiFi trovata"
 
@@ -1213,7 +1227,7 @@ msgstr "Nessuna rete WiFi trovata"
 msgid "Wi-Fi is disabled"
 msgstr "WiFi disabilitato"
 
-#: vala/src/ui/pages/wifi/main_window_wifi_page_builder.vala:199
+#: vala/src/ui/pages/wifi/main_window_wifi_page_builder.vala:200
 msgid ""
 "Hotspot is currently active.\n"
 "Wi-Fi scanning is paused on this interface."
@@ -1221,54 +1235,49 @@ msgstr ""
 "L'hotspot è attualmente attivo.\n"
 "La ricerca di reti WiFi è in pausa su quest'interfaccia"
 
-#: vala/src/ui/pages/wifi/main_window_wifi_page_builder.vala:203
+#: vala/src/ui/pages/wifi/main_window_wifi_page_builder.vala:204
 msgid "Manage Hotspot"
 msgstr "Gestisci Hotspot"
 
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:93
-#: vala/src/ui/views/wifi_section_view.vala:517
-#, fuzzy
+#: vala/src/ui/views/wifi_section_view.vala:522
 msgid "Wi-Fi device"
-msgstr "Interfaccia WiFi"
+msgstr "Dispositivo Wi-Fi"
 
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:96
-#, fuzzy
 msgid "Connected here"
-msgstr "Connesso"
+msgstr "Connesso qui"
 
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:98
-#, fuzzy
 msgid "Connecting"
-msgstr "Connetto…"
+msgstr "Connessione in corso"
 
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:103
-#, fuzzy
 msgid "Available"
-msgstr "Non disponibile"
+msgstr "Disponibile"
 
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:105
-#, fuzzy, c-format
+#, c-format
 msgid "%s · %s · %u%%"
-msgstr "WiFi · %s (%u%%)"
+msgstr "%s · %s · %u%%"
 
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:240
 msgid "• Connected"
 msgstr "• Connesso"
 
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:269
-#, fuzzy
 msgid "Saved network"
-msgstr "Aggiungi rete"
+msgstr "Rete salvata"
 
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:479
 #, c-format
 msgid "This will disconnect %s on %s."
-msgstr ""
+msgstr "Questo disconnetterà %s su %s."
 
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:480
 #, c-format
 msgid "This will replace the current connection on %s."
-msgstr ""
+msgstr "Questo sostituirà la connessione attuale su %s."
 
 #: vala/src/ui/pages/wifi/main_window_wifi_row_builder.vala:523
 #, c-format
@@ -1292,7 +1301,7 @@ msgstr "Password WiFi (almeno %d caratteri)"
 msgid "Cancel"
 msgstr "Annulla"
 
-#: vala/src/ui/pages/wifi/main_window_wifi_share_page.vala:87
+#: vala/src/ui/pages/wifi/main_window_wifi_share_page.vala:88
 #, c-format
 msgid ""
 "Scan this QR code on another device to connect to %s without entering the "
@@ -1301,7 +1310,7 @@ msgstr ""
 "Scansiona questo codice QR su un'altro dispositivo per connetterti a %s "
 "senza dover inserire la password."
 
-#: vala/src/ui/pages/wifi/main_window_wifi_share_page.vala:88
+#: vala/src/ui/pages/wifi/main_window_wifi_share_page.vala:91
 msgid ""
 "This QR code includes the network password and it isn't encrypted. Anyone "
 "with access to this QR code can find out this network's password."
@@ -1323,7 +1332,7 @@ msgstr "Punto di accesso"
 
 #: vala/src/ui/utils/main_window_helpers_formatting.vala:41
 msgid "Mesh"
-msgstr ""
+msgstr "Mesh"
 
 #: vala/src/ui/utils/main_window_helpers_formatting.vala:82
 #: vala/src/ui/utils/main_window_helpers_formatting.vala:94
@@ -1463,217 +1472,197 @@ msgstr "Server DNS (separati da virgole)"
 msgid "Automatic DNS"
 msgstr "DNS automatico"
 
-#: vala/src/ui/utils/main_window_ip_validation.vala:74
-#, fuzzy, c-format
+#: vala/src/ui/utils/main_window_ip_validation.vala:48
+msgid "IPv4 prefix must be a number between 0 and 32."
+msgstr "Il prefisso IPv4 deve essere un numero tra 0 e 32."
+
+#: vala/src/ui/utils/main_window_ip_validation.vala:67
+msgid "IPv6 prefix must be a number between 0 and 128."
+msgstr "Il prefisso IPv6 deve essere un numero tra 0 e 128."
+
+#: vala/src/ui/utils/main_window_ip_validation.vala:123
+#, c-format
 msgid "Manual %s requires an address."
-msgstr "IPv4 manuale richiede un'indirizzo."
+msgstr "%s manuale richiede un indirizzo."
 
-#: vala/src/ui/utils/main_window_ip_validation.vala:79
-#, fuzzy, c-format
+#: vala/src/ui/utils/main_window_ip_validation.vala:128
+#, c-format
 msgid "Manual %s requires a prefix between 1 and %d."
-msgstr "IPv4 manuale richiede un prefisso tra 1 e 32."
+msgstr "%s manuale richiede un prefisso tra 1 e %d."
 
-#: vala/src/ui/utils/main_window_ip_validation.vala:83
-#, fuzzy, c-format
+#: vala/src/ui/utils/main_window_ip_validation.vala:132
+#, c-format
 msgid "Manual %s requires a gateway address."
-msgstr "IPv4 manuale richiede un indirizzo gateway."
+msgstr "%s manuale richiede un indirizzo gateway."
 
-#: vala/src/ui/utils/main_window_ip_validation.vala:91
+#: vala/src/ui/utils/main_window_ip_validation.vala:140
 msgid "Manual DNS is enabled; provide at least one DNS server."
 msgstr "DNS manuale attivo; fornisci almeno un server DNS."
 
-#: vala/src/ui/utils/main_window_ip_validation.vala:92
+#: vala/src/ui/utils/main_window_ip_validation.vala:141
 msgid "Manual IPv6 DNS is enabled; provide at least one DNS server."
 msgstr "DNS IPv6 manuale attivo; fornisci almeno un server DNS."
 
 #: vala/src/ui/utils/main_window_vpn_form_builder.vala:30
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:112
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:114
 msgid "Server"
 msgstr "Server"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:43
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:142
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:45
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:146
 msgid "Username (optional)"
 msgstr "Nome utente (opzionale)"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:49
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:148
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:51
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:152
 msgid "Password (optional)"
 msgstr "Password (opzionale)"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:71
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:73
 msgid "Listen Port (optional)"
 msgstr "Porta di ascolto (opzionale)"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:78
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:80
 msgid "Private Key"
 msgstr "Chiave Privata"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:87
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:89
 msgid "FwMark (optional)"
 msgstr "FwMark (opzionale)"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:95
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:97
 msgid "Automatically add peer routes"
 msgstr "Aggiungi automaticamente percorsi peer"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:121
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:124
 msgid "Port (optional)"
 msgstr "Porta (opzionale)"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:128
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:131
 msgid "Protocol (optional)"
 msgstr "Protocollo (opzionale)"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:156
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:160
 msgid "Certificates and Keys"
 msgstr "Certificati e chiavi"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:159
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:164
 msgid "CA Certificate Path (optional)"
 msgstr "Percorso del Certificato CA (opzionale)"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:165
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:170
 msgid "Client Certificate Path (optional)"
 msgstr "Percorso del Certificato Utente (opzionale)"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:171
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:176
 msgid "Private Key Path (optional)"
 msgstr "Percorso della Chiave Privata (opzionale)"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:177
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:182
 msgid "TLS Auth Key Path (optional)"
 msgstr "Percorso della Chiave TLS (opzionale)"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:187
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:193
 msgid "Cipher (optional)"
 msgstr "Cifratura (opzionale)"
 
-#: vala/src/ui/utils/main_window_vpn_form_builder.vala:193
+#: vala/src/ui/utils/main_window_vpn_form_builder.vala:199
 msgid "Auth (optional)"
 msgstr "Autenticazione (opzionale)"
 
 #: vala/src/ui/utils/main_window_vpn_request_builder.vala:52
-#, fuzzy
 msgid "WireGuard listen port must be a number between 0 and 65535."
-msgstr "La porta di ascolto per WireGuard deve essere tra 0 e 65535."
+msgstr "La porta di ascolto WireGuard deve essere un numero tra 0 e 65535."
 
 #: vala/src/ui/utils/main_window_vpn_request_builder.vala:59
 msgid "WireGuard fwmark must be a valid unsigned integer."
-msgstr "Il fwmark di WireGuard deve essere un numero positivo valido."
+msgstr "Il fwmark di WireGuard deve essere un numero intero senza segno valido."
 
 #: vala/src/ui/utils/main_window_vpn_request_builder.vala:81
-#, fuzzy
 msgid "OpenVPN port must be a number between 0 and 65535."
-msgstr "La porta per OpenVPN deve essere tra 0 e 65535."
+msgstr "La porta OpenVPN deve essere un numero tra 0 e 65535."
 
 #: vala/src/ui/utils/main_window_vpn_request_builder.vala:95
-#, fuzzy
 msgid "VPN form fields are required."
-msgstr "Richiesto un remote OpenVPN."
-
-#: vala/src/ui/utils/main_window_wifi_edit_utils.vala:60
-msgid "IPv4 prefix must be a number between 0 and 32."
-msgstr "Il prefisso IPv4 deve essere un numero tra 0 e 32."
-
-#: vala/src/ui/utils/main_window_wifi_edit_utils.vala:79
-msgid "IPv6 prefix must be a number between 0 and 128."
-msgstr "Il prefisso IPv6 deve essere un numero tra 0 e 128."
+msgstr "I campi del modulo VPN sono obbligatori."
 
 #: vala/src/ui/views/ethernet_section_view.vala:178
-#, fuzzy
 msgid "This interface has no saved Ethernet profile to edit."
-msgstr "Nessun profilo Ethernet salvato"
+msgstr "Questa interfaccia non ha alcun profilo Ethernet salvato da modificare."
 
-#: vala/src/ui/views/hotspot_section_view.vala:83
-#, fuzzy
+#: vala/src/ui/views/hotspot_section_view.vala:76
 msgid "Wi-Fi Hotspot"
-msgstr "Hotspot"
+msgstr "Hotspot Wi-Fi"
 
 #. AP Interface col
-#: vala/src/ui/views/hotspot_section_view.vala:109
+#: vala/src/ui/views/hotspot_section_view.vala:102
 msgid "Wi-Fi Interface"
 msgstr "Interfaccia WiFi"
 
-#: vala/src/ui/views/hotspot_section_view.vala:114
-#: vala/src/ui/views/hotspot_section_view.vala:156
-#: vala/src/ui/views/hotspot_section_view.vala:275
-#: vala/src/ui/views/hotspot_section_view.vala:578
-#: vala/src/ui/views/hotspot_section_view.vala:674
-#: vala/src/ui/views/hotspot_section_view.vala:679
+#: vala/src/ui/views/hotspot_section_view.vala:107
+#: vala/src/ui/views/hotspot_section_view.vala:149
+#: vala/src/ui/views/hotspot_section_view.vala:268
+#: vala/src/ui/views/hotspot_section_view.vala:580
+#: vala/src/ui/views/hotspot_section_view.vala:678
+#: vala/src/ui/views/hotspot_section_view.vala:683
 msgid "Auto"
 msgstr "Automatico"
 
 #. Timeout col
-#: vala/src/ui/views/hotspot_section_view.vala:129
+#: vala/src/ui/views/hotspot_section_view.vala:122
 msgid "Turn off if inactive for"
 msgstr "Disattiva se inattivo per"
 
-#: vala/src/ui/views/hotspot_section_view.vala:135
+#: vala/src/ui/views/hotspot_section_view.vala:128
 msgid "Never"
 msgstr "Mai"
 
-#: vala/src/ui/views/hotspot_section_view.vala:136
-#: vala/src/ui/views/hotspot_section_view.vala:137
-#: vala/src/ui/views/hotspot_section_view.vala:138
+#: vala/src/ui/views/hotspot_section_view.vala:129
+#: vala/src/ui/views/hotspot_section_view.vala:130
+#: vala/src/ui/views/hotspot_section_view.vala:131
 #, c-format
 msgid "%d minutes"
 msgstr "%d minuti"
 
-#: vala/src/ui/views/hotspot_section_view.vala:139
+#: vala/src/ui/views/hotspot_section_view.vala:132
 #, c-format
 msgid "%d hour"
 msgstr "%d ore"
 
 #. Uplink Interface col
-#: vala/src/ui/views/hotspot_section_view.vala:151
+#: vala/src/ui/views/hotspot_section_view.vala:144
 msgid "Share Internet From"
 msgstr "Condividi Internet da"
 
-#: vala/src/ui/views/hotspot_section_view.vala:156
-#: vala/src/ui/views/hotspot_section_view.vala:384
-#: vala/src/ui/views/hotspot_section_view.vala:679
+#: vala/src/ui/views/hotspot_section_view.vala:149
+#: vala/src/ui/views/hotspot_section_view.vala:377
+#: vala/src/ui/views/hotspot_section_view.vala:683
 msgid "None"
 msgstr "Nessuno"
 
 #. SSID col
-#: vala/src/ui/views/hotspot_section_view.vala:180
+#: vala/src/ui/views/hotspot_section_view.vala:173
 msgid "Network Name (SSID)"
 msgstr "Nome Rete (SSID)"
 
 #. Hidden col
-#: vala/src/ui/views/hotspot_section_view.vala:195
+#: vala/src/ui/views/hotspot_section_view.vala:188
 msgid "Hidden Network"
 msgstr "Rete Nascosta"
 
-#: vala/src/ui/views/hotspot_section_view.vala:223
+#: vala/src/ui/views/hotspot_section_view.vala:216
 #, c-format
 msgid "Min %d chars"
 msgstr "Almeno %d caratteri"
 
-#: vala/src/ui/views/hotspot_section_view.vala:306
+#: vala/src/ui/views/hotspot_section_view.vala:299
 msgid "Save Configuration"
 msgstr "Salva Configurazione"
 
-#: vala/src/ui/views/hotspot_section_view.vala:397
+#: vala/src/ui/views/hotspot_section_view.vala:393
 #, c-format
 msgid "Connected Users: %d"
 msgstr "Utenti connessi: %d"
-
-#: vala/src/ui/views/hotspot_section_view.vala:810
-#, c-format
-msgid "Failed to save hotspot configuration: %s"
-msgstr ""
-
-#: vala/src/ui/views/hotspot_section_view.vala:825
-#, fuzzy, c-format
-msgid "Failed to enable hotspot: %s"
-msgstr "Errore nella ricerca delle impostazioni da condividere: %s"
-
-#: vala/src/ui/views/hotspot_section_view.vala:842
-#, fuzzy, c-format
-msgid "Failed to disable hotspot: %s"
-msgstr "Errore nella ricerca delle impostazioni da condividere: %s"
 
 #: vala/src/ui/views/saved_profiles_view.vala:232
 #, c-format
@@ -1684,46 +1673,44 @@ msgstr "Profilo Salvato: %s"
 msgid "Loading networks…"
 msgstr "Carico reti…"
 
-#: vala/src/ui/views/wifi_section_view.vala:338
+#: vala/src/ui/views/wifi_section_view.vala:343
 msgid "Manually add a hidden Wi-Fi network."
 msgstr "Aggiungi manualmente una rete nascosta."
 
-#: vala/src/ui/views/wifi_section_view.vala:345
-#, fuzzy
+#: vala/src/ui/views/wifi_section_view.vala:350
 msgid "Wi-Fi radio"
-msgstr "Profilo WiFi"
+msgstr "Radio Wi-Fi"
 
-#: vala/src/ui/views/wifi_section_view.vala:352
-#: vala/src/ui/views/wifi_section_view.vala:558
-#, fuzzy
+#: vala/src/ui/views/wifi_section_view.vala:357
+#: vala/src/ui/views/wifi_section_view.vala:563
 msgid "No Wi-Fi radios available"
-msgstr "WiFi disabilitato"
+msgstr "Nessuna radio Wi-Fi disponibile"
 
-#: vala/src/ui/views/wifi_section_view.vala:379
+#: vala/src/ui/views/wifi_section_view.vala:384
 msgid "Network name"
 msgstr "Nome della rete"
 
-#: vala/src/ui/views/wifi_section_view.vala:421
+#: vala/src/ui/views/wifi_section_view.vala:426
 #, c-format
 msgid "Network password (min %d chars)"
-msgstr "Passowrd della rete (almeno %d caratteri)"
+msgstr "Password della rete (almeno %d caratteri)"
 
-#: vala/src/ui/views/wifi_section_view.vala:524
-#, fuzzy, c-format
+#: vala/src/ui/views/wifi_section_view.vala:529
+#, c-format
 msgid "%s · %s"
-msgstr "WiFi · %s"
+msgstr "%s · %s"
 
-#: vala/src/ui/views/wifi_section_view.vala:813
+#: vala/src/ui/views/wifi_section_view.vala:821
 #, c-format
 msgid "Wi-Fi · %s (%u%%)"
 msgstr "WiFi · %s (%u%%)"
 
-#: vala/src/ui/views/wifi_section_view.vala:819
+#: vala/src/ui/views/wifi_section_view.vala:827
 #, c-format
 msgid "Wi-Fi · %s"
 msgstr "WiFi · %s"
 
-#: vala/src/ui/views/wifi_section_view.vala:823
+#: vala/src/ui/views/wifi_section_view.vala:831
 #, c-format
 msgid "Wi-Fi available (%u networks)"
 msgstr "WiFi disponibile (%u reti)"
@@ -1751,80 +1738,3 @@ msgstr "Profili salvati"
 #: vala/src/ui/widgets/main_window_tabs_menu.vala:71
 msgid "Hotspot"
 msgstr "Hotspot"
-
-#~ msgid "Run as a background daemon"
-#~ msgstr "Avvia come demone in background"
-
-#~ msgid "Manual IPv6 requires an address."
-#~ msgstr "IPv6 manuale richiede un'indirizzo."
-
-#~ msgid "Manual IPv6 requires a prefix between 1 and 128."
-#~ msgstr "IPv6 manuale manuale richeide un prefisso tra 1 e 128."
-
-#~ msgid "Manual IPv6 requires a gateway address."
-#~ msgstr "IPv6 manuale richiede un indirizzo gateway."
-
-#~ msgid "State Code"
-#~ msgstr "Codice di stato"
-
-#~ msgid "IPv6 Prefix (CIDR)"
-#~ msgstr "Prefisso IPv6 (CIDR)"
-
-#~ msgid "IPv6 Gateway"
-#~ msgstr "Gateway IPv6"
-
-#~ msgid "IPv6 DNS"
-#~ msgstr "DNS IPv6"
-
-#~ msgid "Automatic IPv6 DNS"
-#~ msgstr "DNS IPv6 automatico"
-
-#~ msgid "10 minutes"
-#~ msgstr "10 minuti"
-
-#~ msgid "30 minutes"
-#~ msgstr "30 minuti"
-
-#~ msgid "Password: "
-#~ msgstr "Password: "
-
-#, fuzzy
-#~ msgid "Wi-Fi (0)"
-#~ msgstr "WiFi (0)"
-
-#, fuzzy
-#~ msgid "Ethernet (0)"
-#~ msgstr "Ethernet (0)"
-
-#~ msgid "Refresh Profiles"
-#~ msgstr "Aggiorna profili"
-
-#~ msgid "Wi-Fi Profiles"
-#~ msgstr "Profili WiFi"
-
-#~ msgid "Ethernet Profiles"
-#~ msgstr "Profili Ethernet"
-
-#~ msgid "192.168.1.100"
-#~ msgstr "192.168.1.100"
-
-#~ msgid "24"
-#~ msgstr "24"
-
-#~ msgid "192.168.1.1"
-#~ msgstr "192.168.1.1"
-
-#~ msgid "1.1.1.1, 8.8.8.8"
-#~ msgstr "1.1.1.1, 8.8.8.8"
-
-#~ msgid "2001:db8::100"
-#~ msgstr "2001:db8::100"
-
-#~ msgid "64"
-#~ msgstr "64"
-
-#~ msgid "fe80::1"
-#~ msgstr "fe80::1"
-
-#~ msgid "2606:4700:4700::1111, 2001:4860:4860::8888"
-#~ msgstr "2606:4700:4700::1111, 2001:4860:4860::8888"
