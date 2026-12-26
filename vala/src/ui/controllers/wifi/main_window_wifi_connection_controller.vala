@@ -159,10 +159,10 @@ public class MainWindowWifiConnectionController : Object {
         nm.connect_wifi.begin (connect_target, password, autoconnect, null, (obj, res) => {
             try {
                 nm.connect_wifi.end (res);
-                state_context.clear_all_wifi_errors ();
                 if (!is_ui_epoch_valid (epoch)) {
                     return;
                 }
+                state_context.clear_all_wifi_errors ();
 
                 if (close_on_connect) {
                     host.close_window ();
@@ -211,10 +211,10 @@ public class MainWindowWifiConnectionController : Object {
                         (obj2, res2) => {
                         try {
                             nm.connect_wifi.end (res2);
-                            state_context.clear_all_wifi_errors ();
                             if (!is_ui_epoch_valid (epoch)) {
                                 return;
                             }
+                            state_context.clear_all_wifi_errors ();
                             refresh_after_action (nm, true, epoch);
                         } catch (Error fallback_error) {
                             if (!is_ui_epoch_valid (epoch)) {
