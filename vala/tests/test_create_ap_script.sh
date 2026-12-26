@@ -25,6 +25,7 @@ grep -q "printf 'ready" "$script"
 
 # create_ap must surface critical failures: pipefail plus `|| die` on system-mutating commands.
 grep -q 'set -o pipefail' "$script"
+# shellcheck disable=SC2016
 grep -q '"$COMMON_CONFDIR" || die' "$script"
 grep -q 'bridge-nf-call-iptables || die' "$script"
 grep -q 'forward_delay || die' "$script"
@@ -48,12 +49,16 @@ fi
 # via ssid2= (so a newline/control char can never break out of the value) and
 # the raw, injectable `ssid=${SSID}` line must be gone; the passphrase must be
 # validated to printable ASCII before it is written as wpa_passphrase=.
+# shellcheck disable=SC2016
 grep -q '^ssid2=${SSID_HEX}$' "$script"
+# shellcheck disable=SC2016
 if grep -q '^ssid=${SSID}$' "$script"; then
     echo "FAIL: hostapd.conf still writes raw ssid=\${SSID} (injection)" >&2
     exit 1
 fi
+# shellcheck disable=SC2016
 grep -q 'SSID_HEX=$(ssid_to_hex' "$script"
+# shellcheck disable=SC2016
 grep -q 'is_printable_ascii "\$PASSPHRASE"' "$script"
 grep -q 'non-printable or control characters' "$script"
 
