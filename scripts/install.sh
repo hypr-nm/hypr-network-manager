@@ -197,6 +197,14 @@ build_and_install() {
 
     log "Installing binary and assets"
     run_with_privilege meson install -C "$BUILD_DIR_PATH"
+
+    if [[ "$INSTALL_PREFIX" != "/usr" ]]; then
+      local stale_polkit_dir="$INSTALL_PREFIX/share/polkit-1"
+      run_with_privilege rm -f -- \
+        "$stale_polkit_dir/actions/org.hypr-network-manager.create-ap.policy" \
+        "$stale_polkit_dir/actions/org.hypr-network-manager.create-ap.dev.policy" \
+        "$stale_polkit_dir/rules.d/20-hypr-network-manager-create-ap.rules"
+    fi
   else
     run_as_target_user meson compile -C "$BUILD_DIR_PATH"
 
