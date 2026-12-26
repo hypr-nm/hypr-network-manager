@@ -439,3 +439,33 @@ ui_utils_test = executable(
   install: false,
 )
 test('ui pure utils', ui_utils_test)
+
+vpn_flight_controllers_test = executable(
+  'test-vpn-flight-controllers',
+  [
+    'tests/test_vpn_flight_controllers.vala',
+    'src/logging.vala',
+    'src/constants.vala',
+    'src/models/hotspot_config.vala',
+    'src/models/wireguard_peer.vala',
+    'src/models/wifi_network.vala',
+    'src/models/wifi_saved_profile.vala',
+    'src/models/wifi_security_mode.vala',
+    'src/models/wifi_security_capabilities.vala',
+    'src/models/network_update_requests.vala',
+    'src/models/network_ip_settings.vala',
+    'src/models/network_device.vala',
+    'src/models/network_data.vala',
+    'src/models/vpn_connection.vala',
+    'src/models/network_state_context.vala',
+    'src/backend/network_manager_ports.vala',
+    'src/ui/interfaces/window_host.vala',
+    'src/ui/controllers/vpn/main_window_vpn_controller.vala',
+    'src/ui/controllers/main_window_flight_mode_controller.vala',
+  ],
+  c_args: ['-w'],
+  dependencies: [gio_dep],
+  override_options: ['b_ndebug=false'],
+  install: false,
+)
+test('vpn and flight mode controllers', vpn_flight_controllers_test)
