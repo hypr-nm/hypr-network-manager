@@ -9,11 +9,31 @@ private class FakeHotspotClient : Object, IHotspotClient {
     public bool create_ap_available = false;
     public string[] all_interfaces = { "wlan0", "eth0" };
     public string[] wifi_interfaces = { "wlan0" };
+    public int status_calls = 0;
+    public int cancelled_status_calls = 0;
+    public bool delay_status = false;
+    public string next_ssid = "HotspotAP";
+    public int band_calls = 0;
+    public bool delay_band = false;
 
     public async HotspotConfig get_hotspot_status (
         Cancellable? cancellable = null
     ) throws Error {
-        return new HotspotConfig ();
+        status_calls++;
+        if (delay_status) {
+            Idle.add (() => {
+                get_hotspot_status.callback ();
+                return Source.REMOVE;
+            });
+            yield;
+        }
+        if (cancellable != null && cancellable.is_cancelled ()) {
+            cancelled_status_calls++;
+            throw new IOError.CANCELLED ("cancelled");
+        }
+        var cfg = new HotspotConfig ();
+        cfg.ssid = next_ssid;
+        return cfg;
     }
 
     public async void create_or_update_hotspot (
@@ -55,7 +75,18 @@ private class FakeHotspotClient : Object, IHotspotClient {
         string iface,
         Cancellable? cancellable = null
     ) throws Error {
-        return new WifiBandSupport (true, true);
+        band_calls++;
+        if (delay_band) {
+            Idle.add (() => {
+                get_wifi_band_support_async.callback ();
+                return Source.REMOVE;
+            });
+            yield;
+        }
+        if (cancellable != null && cancellable.is_cancelled ()) {
+            throw new IOError.CANCELLED ("cancelled");
+        }
+        return new WifiBandSupport (true, iface == "wlan1");
     }
 
     public bool has_create_ap () {
@@ -135,6 +166,63 @@ private static void test_interface_discovery_is_live () {
     assert (all[3] == "usb0");
 }
 
+private static void test_status_refresh_and_dispose_cancels_inflight () {
+    var fake = new FakeHotspotClient ();
+    fake.delay_status = true;
+    var controller = new MainWindowHotspotController (fake);
+    var loop = new MainLoop ();
+    int loaded_count = 0;
+
+    controller.status_loaded.connect ((cfg) => {
+        loaded_count++;
+    });
+
+    controller.start_polling ();
+    controller.dispose_controller ();
+
+    Idle.add (() => {
+        loop.quit ();
+        return Source.REMOVE;
+    });
+    loop.run ();
+
+    assert (fake.status_calls == 1);
+    assert (fake.cancelled_status_calls == 1);
+    assert (loaded_count == 0);
+}
+
+private static void test_band_support_supersedes_stale_query () {
+    var fake = new FakeHotspotClient ();
+    fake.delay_band = true;
+    var controller = new MainWindowHotspotController (fake);
+    var loop = new MainLoop ();
+    string loaded_iface = "";
+    bool loaded_5ghz = false;
+    int loaded_count = 0;
+
+    controller.band_support_loaded.connect ((iface, support) => {
+        loaded_count++;
+        loaded_iface = iface;
+        loaded_5ghz = support.supports_5ghz;
+        loop.quit ();
+    });
+
+    controller.request_band_support ("wlan0");
+    controller.request_band_support ("wlan1");
+
+    uint timeout_id = Timeout.add (1000, () => {
+        loop.quit ();
+        return Source.REMOVE;
+    });
+    loop.run ();
+    Source.remove (timeout_id);
+
+    assert (loaded_count == 1);
+    assert (loaded_iface == "wlan1");
+    assert (loaded_5ghz);
+    controller.dispose_controller ();
+}
+
 public static int main (string[] args) {
     Test.init (ref args);
     Test.add_func ("/hotspot-controller/request-mapping", test_request_mapping);
@@ -149,6 +237,14 @@ public static int main (string[] args) {
     Test.add_func (
         "/hotspot-controller/interface-discovery-is-live",
         test_interface_discovery_is_live
+    );
+    Test.add_func (
+        "/hotspot-controller/status-refresh-dispose-cancels",
+        test_status_refresh_and_dispose_cancels_inflight
+    );
+    Test.add_func (
+        "/hotspot-controller/band-support-supersedes-stale",
+        test_band_support_supersedes_stale_query
     );
     return Test.run ();
 }

@@ -52,14 +52,7 @@ namespace HyprNetworkManager.UI.Views {
         private bool is_updating = false;
         private bool is_dirty = false;
         private uint scroll_tick_id = 0;
-        private uint poll_source_id = 0;
-        private uint band_query_generation = 0;
         private bool updating_interface_models = false;
-
-        private uint ui_epoch = 1;
-        private bool fetch_status_in_flight = false;
-        private bool fetch_status_queued = false;
-        private Cancellable? fetch_status_cancellable = null;
 
         public HotspotSectionView (MainWindowHotspotController controller, IUiHost host) {
             this.controller = controller;
@@ -445,42 +438,69 @@ namespace HyprNetworkManager.UI.Views {
 
         private void setup_signals () {
             this.widget.map.connect (() => {
-                perform_refresh ();
-                if (poll_source_id == 0) {
-                    poll_source_id = GLib.Timeout.add_seconds (
-                        Timeouts.HOTSPOT_STATUS_POLL_SECONDS,
-                        () => {
-                            perform_refresh ();
-                            return true;
-                        }
-                    );
-                }
+                refresh_interface_models ();
+                controller.start_polling ();
             });
 
             this.widget.unmap.connect (() => {
-                ui_epoch++;
-                if (ui_epoch == 0) ui_epoch = 1;
-                if (fetch_status_cancellable != null) {
-                    fetch_status_cancellable.cancel ();
-                    fetch_status_cancellable = null;
-                }
-                fetch_status_in_flight = false;
-                fetch_status_queued = false;
-
-                if (poll_source_id != 0) {
-                    GLib.Source.remove (poll_source_id);
-                    poll_source_id = 0;
-                }
+                controller.stop_polling ();
                 if (scroll_tick_id != 0) {
                     this.scroll.remove_tick_callback (scroll_tick_id);
                     scroll_tick_id = 0;
                 }
             });
 
+            controller.status_loaded.connect (apply_hotspot_status);
+            controller.status_load_failed.connect ((message) => {
+                log_warn ("hotspot-ui", "Failed to fetch hotspot status: " + message);
+                is_updating = false;
+                // A toggle transition locks the switch until this refresh.
+                // If status lookup fails after the transition succeeded,
+                // restore controls from the last known switch state rather
+                // than leaving the switch permanently insensitive.
+                update_sensitivity (toggle_switch.active);
+            });
+            controller.band_support_loaded.connect ((ap_iface, support) => {
+                if (ap_iface != get_ap_interface_token ()) {
+                    log_debug (
+                        "hotspot-ui",
+                        "band_support_loaded: ignoring stale result for '%s'".printf (ap_iface)
+                    );
+                    return;
+                }
+                apply_band_options (support.supports_2ghz, support.supports_5ghz);
+            });
+            controller.band_support_failed.connect ((ap_iface, message) => {
+                log_warn ("hotspot-ui", "rebuild_band_options: band query failed: " + message);
+            });
+            controller.save_succeeded.connect (() => {
+                is_dirty = false;
+            });
+            controller.save_failed.connect ((message) => {
+                window_host.show_error (message);
+                validate_inputs ();
+            });
+            controller.enable_succeeded.connect (() => {
+                is_dirty = false;
+            });
+            controller.enable_failed.connect ((message) => {
+                window_host.show_error (message);
+                is_updating = true;
+                toggle_switch.active = false;
+                is_updating = false;
+                update_sensitivity (false);
+            });
+            controller.disable_failed.connect ((message) => {
+                window_host.show_error (message);
+                is_updating = true;
+                toggle_switch.active = true;
+                is_updating = false;
+                update_sensitivity (true);
+            });
+
             save_button.clicked.connect (() => {
-                save_configuration.begin ((obj, res) => {
-                    save_configuration.end (res);
-                });
+                save_button.sensitive = false;
+                controller.request_save (build_current_request ());
             });
 
             toggle_switch.notify["active"].connect (on_toggle_switch_changed);
@@ -546,30 +566,7 @@ namespace HyprNetworkManager.UI.Views {
             if (this.band_model == null || band_dropdown == null) {
                 return;
             }
-
-            uint generation = ++band_query_generation;
-            controller.get_band_support.begin (ap_iface, (obj, res) => {
-                WifiBandSupport support;
-
-                try {
-                    support = controller.get_band_support.end (res);
-                } catch (Error e) {
-                    log_warn ("hotspot-ui",
-                        "rebuild_band_options: band query failed: " + e.message);
-                    return;
-                }
-
-                if (generation != band_query_generation ||
-                    ap_iface != get_ap_interface_token ()) {
-                    log_debug ("hotspot-ui",
-                        "rebuild_band_options: ignoring stale result for '%s'".printf (ap_iface));
-                    return;
-                }
-
-                apply_band_options (
-                    support.supports_2ghz,
-                    support.supports_5ghz);
-            });
+            controller.request_band_support (ap_iface);
         }
 
         private void apply_band_options (bool supports_2ghz, bool supports_5ghz) {
@@ -761,15 +758,12 @@ namespace HyprNetworkManager.UI.Views {
 
             // Lock all inputs while the state is transitioning
             update_sensitivity (true);
+            toggle_switch.sensitive = false;
 
             if (toggle_switch.active) {
-                enable_hotspot.begin ((obj, res) => {
-                    enable_hotspot.end (res);
-                });
+                controller.request_enable (build_current_request ());
             } else {
-                disable_hotspot.begin ((obj, res) => {
-                    disable_hotspot.end (res);
-                });
+                controller.request_disable ();
             }
         }
 
@@ -795,194 +789,80 @@ namespace HyprNetworkManager.UI.Views {
             }
         }
 
-        private async void save_configuration () {
-            uint epoch = ui_epoch;
-            save_button.sensitive = false;
-            HotspotRequest req = build_current_request ();
-
-            if (!controller.is_valid (req)) {
-                window_host.show_error (controller.validation_message (req));
-                validate_inputs ();
-                return;
-            }
-
-            try {
-                yield controller.save_configuration (req);
-                if (epoch != ui_epoch) return;
-
-                is_dirty = false;
-                perform_refresh ();
-            } catch (Error e) {
-                if (epoch != ui_epoch) return;
-                window_host.show_error (_("Failed to save hotspot configuration: %s").printf (e.message));
-                perform_refresh ();
-                validate_inputs ();
-            }
-        }
-
-        private async void enable_hotspot () {
-            uint epoch = ui_epoch;
-            toggle_switch.sensitive = false;
-            try {
-                yield controller.enable_hotspot (build_current_request ());
-                if (epoch != ui_epoch) return;
-                is_dirty = false;
-            } catch (Error e) {
-                if (epoch != ui_epoch) return;
-                window_host.show_error (_("Failed to enable hotspot: %s").printf (e.message));
-                is_updating = true;
-                toggle_switch.active = false;
-                is_updating = false;
-                update_sensitivity (false);
-            }
-            perform_refresh ();
-        }
-
-        private async void disable_hotspot () {
-            uint epoch = ui_epoch;
-            toggle_switch.sensitive = false;
-            try {
-                yield controller.disable_hotspot ();
-                if (epoch != ui_epoch) return;
-            } catch (Error e) {
-                if (epoch != ui_epoch) return;
-                window_host.show_error (_("Failed to disable hotspot: %s").printf (e.message));
-                is_updating = true;
-                toggle_switch.active = true;
-                is_updating = false;
-                update_sensitivity (true);
-            }
-            perform_refresh ();
-        }
-
         public void perform_refresh () {
             // NM.Client's device collection is live. Synchronize these models on
             // every visible-page/status refresh so hot-plugged interfaces appear
             // without restarting, while avoiding model churn when unchanged.
             refresh_interface_models ();
-
-            if (fetch_status_in_flight) {
-                fetch_status_queued = true;
-                return;
-            }
-
-            fetch_status_in_flight = true;
-            fetch_status_queued = false;
-            uint epoch = ui_epoch;
-            var request_cancellable = new Cancellable ();
-            fetch_status_cancellable = request_cancellable;
-
-            fetch_status.begin (epoch, request_cancellable, (obj, res) => {
-                fetch_status.end (res);
-            });
+            controller.refresh_status ();
         }
 
-        private async void fetch_status (
-            uint epoch,
-            Cancellable request_cancellable
-        ) {
-            try {
-                var config = yield controller.get_status (request_cancellable);
-                if (epoch != ui_epoch || request_cancellable.is_cancelled ()) {
-                    return;
+        private void apply_hotspot_status (HotspotConfig config) {
+            refresh_interface_models ();
+            is_updating = true;
+
+            if (!is_dirty) {
+                if (config.ssid != "") {
+                    ssid_entry.set_text (config.ssid);
+                }
+                if (config.password != "") {
+                    password_entry.set_text (config.password);
                 }
 
-                is_updating = true;
-
-                if (!is_dirty) {
-                    if (config.ssid != "") {
-                        ssid_entry.set_text (config.ssid);
-                    }
-                    if (config.password != "") {
-                        password_entry.set_text (config.password);
-                    }
-
-                    if (config.security == WifiKeyMgmt.SAE) {
-                        security_dropdown.set_selected (HotspotSecurityIndex.SAE);
-                    } else if (config.security == WifiKeyMgmt.NONE) {
-                        security_dropdown.set_selected (HotspotSecurityIndex.NONE);
-                    } else {
-                        security_dropdown.set_selected (HotspotSecurityIndex.WPA_PSK);
-                    }
-
-                    if (config.band == WifiBand.BAND_2GHZ || config.band == WifiBand.BAND_5GHZ) {
-                        band_dropdown.set_selected (band_index_for_value (config.band));
-                    } else {
-                        band_dropdown.set_selected (0);
-                    }
-
-                    hidden_check.active = config.is_hidden;
-
-                    if (config.timeout == HotspotTimeout.FIVE_MINUTES) {
-                        timeout_dropdown.set_selected (HotspotTimeoutIndex.FIVE_MINUTES);
-                    } else if (config.timeout == HotspotTimeout.TEN_MINUTES) {
-                        timeout_dropdown.set_selected (HotspotTimeoutIndex.TEN_MINUTES);
-                    } else if (config.timeout == HotspotTimeout.THIRTY_MINUTES) {
-                        timeout_dropdown.set_selected (HotspotTimeoutIndex.THIRTY_MINUTES);
-                    } else if (config.timeout == HotspotTimeout.SIXTY_MINUTES) {
-                        timeout_dropdown.set_selected (HotspotTimeoutIndex.SIXTY_MINUTES);
-                    } else {
-                        timeout_dropdown.set_selected (HotspotTimeoutIndex.DISABLED);
-                    }
-
-                    if (ap_interface_dropdown != null && this.ap_model != null) {
-                        // "Auto" / "" maps to the synthetic first row; any other
-                        // stored value is a raw interface name matched from 1+.
-                        ap_interface_dropdown.set_selected (
-                            ap_interface_index_for_token (config.ap_interface)
-                        );
-                    }
-
-                    if (uplink_interface_dropdown != null && this.uplink_model != null) {
-                        // Fixed semantics: 0 = Auto, 1 = None, 2+ = interfaces.
-                        uplink_interface_dropdown.set_selected (
-                            uplink_index_for_token (config.uplink_interface)
-                        );
-                    }
+                if (config.security == WifiKeyMgmt.SAE) {
+                    security_dropdown.set_selected (HotspotSecurityIndex.SAE);
+                } else if (config.security == WifiKeyMgmt.NONE) {
+                    security_dropdown.set_selected (HotspotSecurityIndex.NONE);
+                } else {
+                    security_dropdown.set_selected (HotspotSecurityIndex.WPA_PSK);
                 }
 
-                // Make sure to disable unsupported bands (though TrackedDropDown might not support disabling individual rows,
-                // we'll just let the model handle it if it does, otherwise the user could select an unsupported band which would fail gracefully).
-                // But let's at least keep the model intact.
-
-                bool active_or_starting =
-                    config.is_active || config.is_starting;
-                toggle_switch.active = active_or_starting;
-                is_updating = false;
-
-                update_sensitivity (active_or_starting);
-                if (config.is_starting) {
-                    toggle_switch.sensitive = false;
+                if (config.band == WifiBand.BAND_2GHZ || config.band == WifiBand.BAND_5GHZ) {
+                    band_dropdown.set_selected (band_index_for_value (config.band));
+                } else {
+                    band_dropdown.set_selected (0);
                 }
 
-                update_qr_code (config);
-            } catch (Error e) {
-                if (!(e is IOError.CANCELLED)
-                    && epoch == ui_epoch
-                    && !request_cancellable.is_cancelled ()) {
-                    warning ("Failed to fetch hotspot status: " + e.message);
-                    is_updating = false;
-                    // A toggle transition locks the switch until this refresh.
-                    // If status lookup fails after the transition succeeded,
-                    // restore controls from the last known switch state rather
-                    // than leaving the switch permanently insensitive.
-                    update_sensitivity (toggle_switch.active);
-                }
-            } finally {
-                if (fetch_status_cancellable == request_cancellable) {
-                    fetch_status_cancellable = null;
-                    fetch_status_in_flight = false;
+                hidden_check.active = config.is_hidden;
 
-                    bool rerun = fetch_status_queued
-                        && epoch == ui_epoch
-                        && !request_cancellable.is_cancelled ()
-                        && widget.get_mapped ();
-                    fetch_status_queued = false;
-                    if (rerun) {
-                        perform_refresh ();
-                    }
+                if (config.timeout == HotspotTimeout.FIVE_MINUTES) {
+                    timeout_dropdown.set_selected (HotspotTimeoutIndex.FIVE_MINUTES);
+                } else if (config.timeout == HotspotTimeout.TEN_MINUTES) {
+                    timeout_dropdown.set_selected (HotspotTimeoutIndex.TEN_MINUTES);
+                } else if (config.timeout == HotspotTimeout.THIRTY_MINUTES) {
+                    timeout_dropdown.set_selected (HotspotTimeoutIndex.THIRTY_MINUTES);
+                } else if (config.timeout == HotspotTimeout.SIXTY_MINUTES) {
+                    timeout_dropdown.set_selected (HotspotTimeoutIndex.SIXTY_MINUTES);
+                } else {
+                    timeout_dropdown.set_selected (HotspotTimeoutIndex.DISABLED);
+                }
+
+                if (ap_interface_dropdown != null && this.ap_model != null) {
+                    // "Auto" / "" maps to the synthetic first row; any other
+                    // stored value is a raw interface name matched from 1+.
+                    ap_interface_dropdown.set_selected (
+                        ap_interface_index_for_token (config.ap_interface)
+                    );
+                }
+
+                if (uplink_interface_dropdown != null && this.uplink_model != null) {
+                    // Fixed semantics: 0 = Auto, 1 = None, 2+ = interfaces.
+                    uplink_interface_dropdown.set_selected (
+                        uplink_index_for_token (config.uplink_interface)
+                    );
                 }
             }
+
+            bool active_or_starting = config.is_active || config.is_starting;
+            toggle_switch.active = active_or_starting;
+            is_updating = false;
+
+            update_sensitivity (active_or_starting);
+            if (config.is_starting) {
+                toggle_switch.sensitive = false;
+            }
+
+            update_qr_code (config);
         }
     }
 }
