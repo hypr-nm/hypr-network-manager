@@ -94,9 +94,8 @@ public class WireGuardMapper : GLib.Object, VpnMapper {
         var s_conn = conn.get_setting_connection ();
         if (s_conn != null) {
             s_conn.type = "wireguard";
-            if (wg_request.interface_name.strip () != "") {
-                s_conn.interface_name = wg_request.interface_name.strip ();
-            }
+            string iface = wg_request.interface_name.strip ();
+            s_conn.interface_name = iface != "" ? iface : null;
         }
         conn.remove_setting (typeof (NM.SettingVpn));
 
@@ -108,7 +107,7 @@ public class WireGuardMapper : GLib.Object, VpnMapper {
 
         if (wg_request.wg_private_key.strip () != "") {
             s_wg.private_key = wg_request.wg_private_key.strip ();
-        } else {
+        } else if (!wg_request.preserve_existing_secrets) {
             s_wg.private_key = null;
         }
 
@@ -225,8 +224,11 @@ public class OpenVpnMapper : GLib.Object, VpnMapper {
             s_vpn.remove_data_item ("username");
         }
 
-        if (ovpn_request.ovpn_password != "") s_vpn.add_secret ("password",
-            ovpn_request.ovpn_password); else s_vpn.remove_secret ("password");
+        if (ovpn_request.ovpn_password != "") {
+            s_vpn.add_secret ("password", ovpn_request.ovpn_password);
+        } else if (!ovpn_request.preserve_existing_secrets) {
+            s_vpn.remove_secret ("password");
+        }
         if (ovpn_request.ovpn_ca_cert.strip () != "") s_vpn.add_data_item ("ca",
             ovpn_request.ovpn_ca_cert.strip ()); else s_vpn.remove_data_item ("ca");
         if (ovpn_request.ovpn_client_cert.strip () != "") s_vpn.add_data_item ("cert",
@@ -299,8 +301,11 @@ public class GenericVpnMapper : GLib.Object, VpnMapper {
                 generic_request.gateway.strip ()); else s_vpn.remove_data_item ("gateway");
             if (generic_request.user.strip () != "") s_vpn.add_data_item ("username",
                 generic_request.user.strip ()); else s_vpn.remove_data_item ("username");
-            if (generic_request.password != "") s_vpn.add_secret ("password",
-                generic_request.password); else s_vpn.remove_secret ("password");
+            if (generic_request.password != "") {
+                s_vpn.add_secret ("password", generic_request.password);
+            } else if (!generic_request.preserve_existing_secrets) {
+                s_vpn.remove_secret ("password");
+            }
         }
     }
 

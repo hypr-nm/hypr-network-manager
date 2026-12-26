@@ -148,6 +148,7 @@ public class SavedProfileService : GLib.Object {
             throw new IOError.NOT_FOUND ("Connection not found");
         }
 
+        var backup_conn = NM.SimpleConnection.new_clone (conn);
         var s_conn = conn.get_setting_connection ();
         if (s_conn == null) {
             s_conn = new NM.SettingConnection ();
@@ -184,7 +185,8 @@ public class SavedProfileService : GLib.Object {
             uint8[] ssid_arr = ssid.data;
             s_wireless.ssid = new Bytes (ssid_arr);
         }
-        s_wireless.bssid = request.bssid.strip ();
+        string bssid = request.bssid.strip ();
+        s_wireless.bssid = bssid != "" ? bssid : null;
 
         NmWifiUtils.apply_security_mode (conn, request.security_mode);
         if (request.security_mode == WifiKeyMgmt.WPA_EAP) {
@@ -203,7 +205,12 @@ public class SavedProfileService : GLib.Object {
         }
 
         if (conn is NM.RemoteConnection) {
-            yield ((NM.RemoteConnection)conn).commit_changes_async (true, cancellable);
+            try {
+                yield ((NM.RemoteConnection)conn).commit_changes_async (true, cancellable);
+            } catch (Error e) {
+                conn.replace_settings_from_connection (backup_conn);
+                throw e;
+            }
         }
         return true;
     }
@@ -213,6 +220,7 @@ public class SavedProfileService : GLib.Object {
         WifiNetworkUpdateRequest request,
         Cancellable? cancellable = null
     ) throws Error {
+        var backup_conn = NM.SimpleConnection.new_clone (conn);
         var s_ip4 = NmIpConfigHelper.ensure_ip4_setting (conn);
         NmIpConfigHelper.apply_ipv4_settings (s_ip4, request.get_ipv4_section ());
 
@@ -253,7 +261,12 @@ public class SavedProfileService : GLib.Object {
         }
 
         if (conn is NM.RemoteConnection) {
-            yield ((NM.RemoteConnection)conn).commit_changes_async (true, cancellable);
+            try {
+                yield ((NM.RemoteConnection)conn).commit_changes_async (true, cancellable);
+            } catch (Error e) {
+                conn.replace_settings_from_connection (backup_conn);
+                throw e;
+            }
         }
     }
 
@@ -265,7 +278,10 @@ public class SavedProfileService : GLib.Object {
         var client = nm_client;
         var conn = client.get_connection_by_uuid (profile.saved_connection_uuid);
         if (conn == null) {
-            log_warn ("saved-profile-service", "Connection not found for UUID: " + profile.saved_connection_uuid);
+            log_warn (
+                "saved-profile-service",
+                "Connection not found for UUID: " + redact_uuid (profile.saved_connection_uuid)
+            );
             throw new IOError.NOT_FOUND ("Connection not found");
         }
 
@@ -335,8 +351,11 @@ public class SavedProfileService : GLib.Object {
         var client = nm_client;
         var conn = client.get_connection_by_uuid (network.saved_connection_uuid);
         if (conn == null) {
-            log_warn ("saved-profile-service", "Connection not found for UUID: " + network.saved_connection_uuid);
-             throw new IOError.NOT_FOUND ("Connection not found");
+            log_warn (
+                "saved-profile-service",
+                "Connection not found for UUID: " + redact_uuid (network.saved_connection_uuid)
+            );
+            throw new IOError.NOT_FOUND ("Connection not found");
         }
 
         yield apply_network_update_request (conn, request, cancellable);
@@ -353,17 +372,26 @@ public class SavedProfileService : GLib.Object {
         var client = nm_client;
         var conn = client.get_connection_by_uuid (network.saved_connection_uuid);
         if (conn == null) {
-            log_warn ("saved-profile-service", "Connection not found for UUID: " + network.saved_connection_uuid);
+            log_warn (
+                "saved-profile-service",
+                "Connection not found for UUID: " + redact_uuid (network.saved_connection_uuid)
+            );
             throw new IOError.NOT_FOUND ("Connection not found");
         }
 
         var s_conn = conn.get_setting_connection ();
         if (s_conn != null) {
+            var backup_conn = NM.SimpleConnection.new_clone (conn);
             s_conn.autoconnect = enabled;
             s_conn.autoconnect_priority = priority;
 
             if (conn is NM.RemoteConnection) {
-                yield ((NM.RemoteConnection)conn).commit_changes_async (true, cancellable);
+                try {
+                    yield ((NM.RemoteConnection)conn).commit_changes_async (true, cancellable);
+                } catch (Error e) {
+                    conn.replace_settings_from_connection (backup_conn);
+                    throw e;
+                }
             }
         }
         return true;
@@ -687,7 +715,10 @@ public class SavedProfileService : GLib.Object {
         var client = nm_client;
         var dev = client.get_device_by_path (network.device_path);
         if (dev == null) {
-            log_warn ("saved-profile-service", "Device not found for path: " + network.device_path);
+            log_warn (
+                "saved-profile-service",
+                "Device not found for path: " + redact_object_path (network.device_path)
+            );
             throw new IOError.NOT_FOUND ("Device not found");
         }
 
@@ -702,7 +733,10 @@ public class SavedProfileService : GLib.Object {
         var client = nm_client;
         var conn = client.get_connection_by_uuid (profile_uuid);
         if (conn == null) {
-            log_warn ("saved-profile-service", "Connection not found for UUID: " + profile_uuid);
+            log_warn (
+                "saved-profile-service",
+                "Connection not found for UUID: " + redact_uuid (profile_uuid)
+            );
             throw new IOError.NOT_FOUND ("Connection not found");
         }
 

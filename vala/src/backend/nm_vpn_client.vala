@@ -374,6 +374,7 @@ public class NmVpnClient : GLib.Object {
             throw new IOError.NOT_FOUND ("VPN connection not found");
         }
 
+        bool secrets_loaded = true;
         if (vpn_conn is NM.RemoteConnection) {
             try {
                 var s_name = (vpn_conn.get_setting_by_name (NM.SettingWireGuard.SETTING_NAME) != null
@@ -384,7 +385,10 @@ public class NmVpnClient : GLib.Object {
                 if (secrets != null) {
                     vpn_conn.update_secrets (s_name, secrets);
                 }
+            } catch (IOError.CANCELLED e) {
+                throw e;
             } catch (Error e) {
+                secrets_loaded = false;
                 log_warn ("NmVpnClient", "Failed to fetch secrets for connection '%s': %s".printf (vpn_conn.get_id (),
                     e.message));
             }
@@ -407,6 +411,7 @@ public class NmVpnClient : GLib.Object {
         details.profile_uuid = normalize_string (vpn_conn.get_uuid ());
         details.vpn_type_key = vpn_type_key;
         details.vpn_type_display = describe_vpn_profile (vpn_conn);
+        details.secrets_loaded = secrets_loaded;
 
         var s_conn = vpn_conn.get_setting_connection ();
         if (s_conn != null) {
@@ -475,6 +480,7 @@ public class NmVpnClient : GLib.Object {
             throw new IOError.FAILED (validation_error);
         }
 
+        var backup_conn = NM.SimpleConnection.new_clone (base_vpn_conn);
         var cloned_conn = NM.SimpleConnection.new_clone (base_vpn_conn);
 
         var s_conn = cloned_conn.get_setting_connection ();
@@ -483,9 +489,8 @@ public class NmVpnClient : GLib.Object {
             if (new_name != "") {
                 s_conn.id = new_name;
             }
-            if (request.interface_name.strip () != "") {
-                s_conn.interface_name = request.interface_name.strip ();
-            }
+            string iface = request.interface_name.strip ();
+            s_conn.interface_name = iface != "" ? iface : null;
             s_conn.autoconnect = request.ip_request.autoconnect;
         }
 
@@ -507,7 +512,12 @@ public class NmVpnClient : GLib.Object {
         base_vpn_conn.replace_settings_from_connection (cloned_conn);
 
         if (base_vpn_conn is NM.RemoteConnection) {
-            yield ((NM.RemoteConnection)base_vpn_conn).commit_changes_async (true, cancellable);
+            try {
+                yield ((NM.RemoteConnection)base_vpn_conn).commit_changes_async (true, cancellable);
+            } catch (Error e) {
+                base_vpn_conn.replace_settings_from_connection (backup_conn);
+                throw e;
+            }
         }
         return true;
     }

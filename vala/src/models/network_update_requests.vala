@@ -179,6 +179,7 @@ public class VpnUpdateRequest : Object {
     public string name { get; set; default = ""; }
     public string interface_name { get; set; default = ""; }
     public string vpn_type { get; set; default = "vpn"; }
+    public bool preserve_existing_secrets { get; set; default = false; }
     public NetworkIpUpdateRequest ip_request { get; set; }
 
     public VpnUpdateRequest () {

@@ -70,6 +70,7 @@ public class VpnProfileDetails : NetworkIpSettings {
     public string vpn_type_key { get; set; default = "vpn"; }
     public string vpn_type_display { get; set; default = "VPN"; }
     public string service_type { get; set; default = ""; }
+    public bool secrets_loaded { get; set; default = true; }
 }
 
 public class GenericVpnProfileDetails : VpnProfileDetails {

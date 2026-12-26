@@ -25,7 +25,7 @@ public class NmEthernetClient : GLib.Object {
         this.client = client;
     }
 
-    private NM.Connection? resolve_connection (NetworkDevice device) {
+    internal NM.Connection? resolve_connection (NetworkDevice device) {
         if (device.connection_uuid != "") {
             var c = client.get_connection_by_uuid (device.connection_uuid);
             if (c != null) return c;
@@ -138,6 +138,7 @@ public class NmEthernetClient : GLib.Object {
             throw new IOError.NOT_FOUND ("No saved Ethernet profile found.");
         }
 
+        var backup_conn = NM.SimpleConnection.new_clone (conn);
         var s_ip4 = NmIpConfigHelper.ensure_ip4_setting (conn);
         NmIpConfigHelper.apply_ipv4_settings (s_ip4, request.get_ipv4_section ());
 
@@ -145,7 +146,12 @@ public class NmEthernetClient : GLib.Object {
         NmIpConfigHelper.apply_ipv6_settings (s_ip6, request.get_ipv6_section ());
 
         if (conn is NM.RemoteConnection) {
-            yield ((NM.RemoteConnection)conn).commit_changes_async (true, cancellable);
+            try {
+                yield ((NM.RemoteConnection)conn).commit_changes_async (true, cancellable);
+            } catch (Error e) {
+                conn.replace_settings_from_connection (backup_conn);
+                throw e;
+            }
         }
         return true;
     }

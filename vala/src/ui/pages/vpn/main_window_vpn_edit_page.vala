@@ -38,6 +38,7 @@ public class MainWindowVpnEditPage : Gtk.Box, IMainWindowIpEditPage {
     public Gtk.Switch? autoconnect_switch { get; set; }
 
     private VpnFormValues form_values;
+    private bool loaded_secrets_available = true;
 
     public HyprNetworkManager.UI.Widgets.DynamicPeerList? wg_peers_list {
         get {
@@ -56,6 +57,7 @@ public class MainWindowVpnEditPage : Gtk.Box, IMainWindowIpEditPage {
 
     public void setup_edit_form (VpnConnection conn, VpnProfileDetails details) {
         this.error_revealer.set_reveal_child (false);
+        this.loaded_secrets_available = details.secrets_loaded;
         this.edit_title.set_text (_("Edit: %s").printf (conn.name));
         if (details is WireGuardVpnProfileDetails) {
             this.vpn_type = "wireguard";
@@ -149,7 +151,11 @@ public class MainWindowVpnEditPage : Gtk.Box, IMainWindowIpEditPage {
     }
 
     public VpnUpdateRequest? build_update_request (out string? error_message) {
-        return MainWindowVpnRequestBuilder.build (this.form_values, out error_message);
+        var req = MainWindowVpnRequestBuilder.build (this.form_values, out error_message);
+        if (req != null) {
+            req.preserve_existing_secrets = !this.loaded_secrets_available;
+        }
+        return req;
     }
 
     public void show_error (string message) {
