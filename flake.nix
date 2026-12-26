@@ -11,8 +11,6 @@
       supportedSystems = [
         "x86_64-linux"
         "aarch64-linux"
-        "x86_64-darwin"
-        "aarch64-darwin"
       ];
 
       forAllSystems = f: nixpkgs.lib.genAttrs supportedSystems (system: f nixpkgs.legacyPackages.${system});
@@ -26,6 +24,7 @@
           src = ./.;
 
           nativeBuildInputs = with pkgs; [
+            gettext
             meson
             ninja
             pkg-config
