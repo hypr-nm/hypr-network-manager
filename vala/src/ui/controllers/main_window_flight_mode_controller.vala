@@ -22,9 +22,12 @@ using HyprNetworkManager.UI.Interfaces;
 public class MainWindowFlightModeController : Object {
     private bool is_disposed = false;
     private uint ui_epoch = 1;
-    private bool updating = false;
+    private uint refresh_epoch = 1;
+    private bool toggle_in_flight = false;
+    private Cancellable? refresh_cancellable = null;
+    private Cancellable? toggle_cancellable = null;
     private HyprNetworkManager.Backend.IRadioStateClient nm;
-    private IWindowHost host;
+    private unowned IWindowHost host;
 
     public signal void flight_mode_state_changed (bool is_flight_mode);
 
@@ -56,64 +59,122 @@ public class MainWindowFlightModeController : Object {
         return !is_disposed && epoch == ui_epoch;
     }
 
+    private void cancel_request (ref Cancellable? request) {
+        if (request != null) {
+            request.cancel ();
+            request = null;
+        }
+    }
+
+    private uint advance_refresh_epoch () {
+        refresh_epoch++;
+        if (refresh_epoch == 0) {
+            refresh_epoch = 1;
+        }
+        return refresh_epoch;
+    }
+
     private void invalidate_ui_state () {
         ui_epoch++;
         if (ui_epoch == 0) {
             ui_epoch = 1;
         }
-        updating = false;
+        advance_refresh_epoch ();
+        cancel_request (ref refresh_cancellable);
+        cancel_request (ref toggle_cancellable);
+        toggle_in_flight = false;
     }
 
     public void refresh_flight_mode_state () {
+        if (is_disposed || toggle_in_flight) {
+            return;
+        }
         uint epoch = capture_ui_epoch ();
-        updating = true;
+        uint cur_refresh_epoch = advance_refresh_epoch ();
+        cancel_request (ref refresh_cancellable);
+        refresh_cancellable = new Cancellable ();
+        var request = refresh_cancellable;
 
-        nm.get_networking_enabled_dbus.begin (null, (obj, res) => {
+        nm.get_networking_enabled_dbus.begin (request, (obj, res) => {
             try {
                 bool net_enabled = nm.get_networking_enabled_dbus.end (res);
-                if (is_ui_epoch_valid (epoch)) {
+                if (is_ui_epoch_valid (epoch)
+                    && refresh_epoch == cur_refresh_epoch
+                    && refresh_cancellable == request) {
+                    refresh_cancellable = null;
                     // Flight mode is active if networking is disabled
                     flight_mode_state_changed (!net_enabled);
                 }
             } catch (Error e) {
-                if (is_ui_epoch_valid (epoch)) {
+                if (refresh_cancellable == request) {
+                    refresh_cancellable = null;
+                }
+                if (is_ui_epoch_valid (epoch)
+                    && refresh_epoch == cur_refresh_epoch
+                    && !(e is IOError.CANCELLED)) {
                     host.debug_log ("Could not read NetworkingEnabled: " + e.message);
                 }
-            } finally {
-                updating = false;
             }
         });
     }
 
     public void request_flight_mode_toggle (bool current_flight_mode_active) {
-        if (updating) {
+        if (is_disposed || toggle_in_flight) {
             return;
         }
 
         uint epoch = capture_ui_epoch ();
+        // Cancel any pending state refresh so user clicks are never dropped
+        // and stale reads cannot overwrite the pending toggle.
+        advance_refresh_epoch ();
+        cancel_request (ref refresh_cancellable);
+        cancel_request (ref toggle_cancellable);
+        toggle_cancellable = new Cancellable ();
+        var request = toggle_cancellable;
+        toggle_in_flight = true;
 
-        nm.get_networking_enabled_dbus.begin (null, (obj, res) => {
+        nm.get_networking_enabled_dbus.begin (request, (obj, res) => {
             bool current_net_enabled = !current_flight_mode_active;
             try {
                 current_net_enabled = nm.get_networking_enabled_dbus.end (res);
+            } catch (IOError.CANCELLED e) {
+                if (toggle_cancellable == request) {
+                    toggle_cancellable = null;
+                    toggle_in_flight = false;
+                }
+                return;
             } catch (Error e) {
                 host.debug_log ("Flight mode toggle: failed to fetch current state: " + e.message);
             }
 
+            if (!is_ui_epoch_valid (epoch) || toggle_cancellable != request) {
+                if (toggle_cancellable == request) {
+                    toggle_cancellable = null;
+                    toggle_in_flight = false;
+                }
+                return;
+            }
+
             bool target_net_enabled = !current_net_enabled;
 
-            nm.set_networking_enabled.begin (target_net_enabled, null, (obj2, res2) => {
+            nm.set_networking_enabled.begin (target_net_enabled, request, (obj2, res2) => {
                 try {
                     nm.set_networking_enabled.end (res2);
-                    if (!is_ui_epoch_valid (epoch)) {
+                    if (!is_ui_epoch_valid (epoch) || toggle_cancellable != request) {
                         return;
                     }
+                    toggle_cancellable = null;
+                    toggle_in_flight = false;
 
                     flight_mode_state_changed (!target_net_enabled);
                     host.refresh_after_action (target_net_enabled);
                 } catch (Error e) {
-                    if (is_ui_epoch_valid (epoch)) {
-                        host.show_error ("Could not toggle flight mode: " + e.message);
+                    if (toggle_cancellable == request) {
+                        toggle_cancellable = null;
+                        toggle_in_flight = false;
+                    }
+                    if (is_ui_epoch_valid (epoch) && !(e is IOError.CANCELLED)) {
+                        host.show_error (_("Could not toggle flight mode: %s").printf (e.message));
                         host.refresh_switch_states ();
                     }
                 }
