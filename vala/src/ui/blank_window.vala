@@ -50,16 +50,20 @@ public class BlankWindow : Gtk.ApplicationWindow {
         }
         shared_css_provider = new Gtk.CssProvider ();
         shared_css_provider.load_from_string (
-            "window.blankwindow, .blank-window, .blank-window-surface {"
+            "blankwindow, blankwindow.background, .blank-window, .blank-window-surface {"
             + "background-color: transparent;"
+            + "background-image: none;"
             + "background: transparent;"
+            + "border: none;"
             + "box-shadow: none;"
             + "}"
         );
         blank_window_style_provider_add_for_display (
             display,
             shared_css_provider,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 50
+            // Beat ~/.config/gtk-4.0/gtk.css (STYLE_PROVIDER_PRIORITY_USER = 800)
+            // so user GTK themes styling .background cannot make the overlay opaque.
+            Gtk.STYLE_PROVIDER_PRIORITY_USER + 1
         );
         shared_css_registered = true;
     }
