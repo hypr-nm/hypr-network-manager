@@ -197,7 +197,6 @@
   --nm-section-shadow: none;
 }
 
-.nm-icon-button,
 .nm-switch,
 .nm-checkbox,
 .nm-list row.nm-wifi-row,
@@ -288,7 +287,6 @@ window.nm-window,
 .nm-page-saved-profiles .nm-scroll > viewport,
 .nm-page-saved-profiles viewport,
 .nm-page-saved-profiles .nm-scroll > viewport > widget,
-.nm-page-saved-profiles .nm-profiles-page-body,
 .nm-page-saved-profiles .nm-list,
 .nm-page-saved-profiles .nm-list > row {
   background: transparent;
@@ -347,15 +345,9 @@ notebook.nm-notebook > header,
   color: var(--selected);
 }
 
-.nm-status-label,
-.nm-title {
+.nm-status-label {
   letter-spacing: 0.4px;
   color: var(--on_surface);
-}
-
-.nm-toggle-label {
-  color: var(--on_surface_variant);
-  font-size: 11px;
 }
 
 switch.nm-switch,
@@ -482,7 +474,6 @@ notebook.nm-notebook > header > tabs > tab:checked {
   letter-spacing: 0.6px;
 }
 
-.nm-toolbar .nm-icon-button,
 menubutton.nm-tabs-menu-button > button,
 menubutton.nm-tabs-menu-button > button.toggle,
 menubutton.nm-tabs-menu-button > button:checked {
@@ -497,7 +488,6 @@ menubutton.nm-tabs-menu-button > button:checked {
   color: var(--on_surface_variant);
 }
 
-.nm-toolbar .nm-icon-button:hover,
 menubutton.nm-tabs-menu-button > button:hover,
 menubutton.nm-tabs-menu-button > button.toggle:hover,
 menubutton.nm-tabs-menu-button > button:checked:hover {
@@ -512,7 +502,6 @@ menubutton.nm-tabs-menu-button > button:checked {
   background: transparent;
 }
 
-.nm-toolbar .nm-icon-button:active,
 menubutton.nm-tabs-menu-button > button:active,
 menubutton.nm-tabs-menu-button > button.toggle:active,
 menubutton.nm-tabs-menu-button > button:checked:active {
@@ -530,8 +519,6 @@ menubutton.nm-tabs-menu-button:not(.nm-tabs-menu-button-open) > button:checked:n
   background: transparent;
 }
 
-.nm-toolbar .nm-icon-button:focus:not(:hover),
-.nm-toolbar .nm-icon-button:focus-visible:not(:hover),
 menubutton.nm-tabs-menu-button > button:focus:not(:hover),
 menubutton.nm-tabs-menu-button > button:focus-visible:not(:hover),
 menubutton.nm-tabs-menu-button > button.toggle:focus:not(:hover),
@@ -596,11 +583,6 @@ menubutton.nm-tabs-menu-button:active {
 .nm-signal-icon {
   color: var(--action);
   opacity: 0.95;
-}
-
-.nm-signal-icon-secured {
-  color: var(--text);
-  opacity: 0.97;
 }
 
 .nm-sub-label {
@@ -1375,21 +1357,6 @@ list.boxed-list.nm-data-list > row.nm-data-row:hover {
   box-shadow: var(--nm-section-shadow);
 }
 
-@keyframes nm-wifi-row-enter {
-  0% {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.nm-wifi-row-enter {
-  animation: nm-wifi-row-enter 180ms cubic-bezier(0.2, 0.0, 0, 1) both;
-}
-
 .nm-qr-share-content {
   padding: 24px;
 }
@@ -1413,41 +1380,6 @@ list.boxed-list.nm-data-list > row.nm-data-row:hover {
   font-size: 0.9em;
 }
 
-/* Custom segmented switcher and search design for Profiles Page */
-.profiles-switcher {
-  background-color: alpha(var(--on_surface), 0.03);
-  border-radius: 10px;
-  padding: 4px;
-  border: 1px solid alpha(var(--on_surface), 0.08);
-}
-
-.profiles-switcher button {
-  background: transparent;
-  color: var(--on_surface_variant);
-  border: none;
-  box-shadow: none;
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-weight: 600;
-  font-size: 13px;
-  transition: all 180ms cubic-bezier(0.2, 0.0, 0, 1);
-}
-
-.profiles-switcher button:hover {
-  background-color: alpha(var(--on_surface), 0.05);
-  color: var(--text);
-}
-
-.profiles-switcher button.suggested-action {
-  background-color: var(--primary);
-  color: var(--surface);
-  box-shadow: 0 1px 3px alpha(var(--primary), 0.15);
-}
-
-.profiles-switcher button.suggested-action:hover {
-  background-color: var(--primary);
-  color: var(--surface);
-}
 
 .nm-page-saved-profiles searchentry {
   border-radius: 10px;

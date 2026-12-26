@@ -57,9 +57,6 @@ notebook.nm-notebook > header > tabs > tab:checked {
   opacity: 0.85;
 }
 
-.nm-signal-icon-secured {
-  opacity: 0.95;
-}
 
 /*
  * Modern personality is expressed through public component tokens so the

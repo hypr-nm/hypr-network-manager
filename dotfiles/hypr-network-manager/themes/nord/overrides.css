@@ -22,14 +22,12 @@ window.nm-window,
 }
 
 /* Raise contrast for header titles and details labels on dark Nord surfaces. */
-.nm-title,
 .nm-status-label,
 .nm-section-title,
 .nm-details-network-title {
   color: var(--on_surface_soft);
 }
 
-.nm-toggle-label,
 .nm-form-label,
 .nm-edit-field-label,
 .nm-edit-mode-label {
@@ -61,9 +59,6 @@ window.nm-window,
   opacity: 0.85;
 }
 
-.nm-signal-icon-secured {
-  opacity: 0.95;
-}
 
 .nm-row-expand-icon {
   color: alpha(var(--on_surface), .55);

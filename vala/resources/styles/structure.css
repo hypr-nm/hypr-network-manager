@@ -116,7 +116,6 @@ window.nm-window,
   margin: var(--nm-row-outer-margin, 3px var(--component-margin));
 }
 
-.nm-title,
 .nm-status-label {
   font-weight: 700;
   font-size: 13px;
@@ -421,10 +420,6 @@ list.boxed-list.nm-data-list > row.nm-data-row:last-child {
   margin-right: 8px;
 }
 
-.nm-profiles-page-body {
-  padding-top: 0;
-  padding-bottom: 10px;
-}
 
 /* Scanned Wi-Fi/Ethernet edit pages may resolve to specific form classes. */
 .nm-edit-wifi-form,
