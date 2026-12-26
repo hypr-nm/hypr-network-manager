@@ -4,11 +4,11 @@
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 
 <!--
-  This policy authorizes pkexec to launch the vendored hypr-create-ap helper
-  shipped inside hypr-network-manager (installed to @CREATE_AP_PATH@). Without it
-  pkexec falls back to default auth_admin, which prompts for an administrator
-  password on every invocation — and the helper is potentially called several
-  times per hotspot enable/disable cycle.
+  This policy authorizes pkexec to launch the narrowed hypr-hotspot-helper
+  binary shipped inside hypr-network-manager (installed to @HOTSPOT_HELPER_PATH@).
+  Defaults fail closed to auth_admin; 20-hypr-network-manager-create-ap.rules
+  selectively grants passwordless access to wheel/sudo members on this
+  root-owned binary.
 -->
 
 <policyconfig>
@@ -19,9 +19,9 @@
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>yes</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">@CREATE_AP_PATH@</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">@HOTSPOT_HELPER_PATH@</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
   </action>
 </policyconfig>

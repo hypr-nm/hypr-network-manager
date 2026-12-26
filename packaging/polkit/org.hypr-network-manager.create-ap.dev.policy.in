@@ -4,9 +4,9 @@
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 
 <!--
-  Dev-tree variant of the hypr-create-ap policy. This is generated at meson
-  configure-time with @CREATE_AP_DEV_PATH@ pointing at the uninstalled
-  vendored script under scripts/hypr-create-ap/. It lets developers run the
+  Dev-tree variant of the hotspot helper policy. This is generated at meson
+  configure-time with @HOTSPOT_HELPER_DEV_PATH@ pointing at the uninstalled
+  hypr-hotspot-helper-dev binary in the build tree. It lets developers run the
   freshly-built binary straight out of the source tree.
 
   SECURITY: polkit/pkexec does NOT verify that the annotated exec.path is
@@ -33,7 +33,7 @@
       <allow_inactive>auth_admin</allow_inactive>
       <allow_active>auth_admin</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">@CREATE_AP_DEV_PATH@</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">@HOTSPOT_HELPER_DEV_PATH@</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
   </action>
 </policyconfig>

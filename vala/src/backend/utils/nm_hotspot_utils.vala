@@ -191,7 +191,7 @@ namespace NmHotspotUtils {
     }
 
     public GLib.GenericArray<string> build_create_ap_command (
-        string create_ap_binary,
+        string hotspot_helper_binary,
         string pidfile,
         string logfile,
         string ready_file,
@@ -207,41 +207,41 @@ namespace NmHotspotUtils {
     ) {
         var argv = new GLib.GenericArray<string> ();
         argv.add ("pkexec");
-        argv.add (create_ap_binary);
-        argv.add ("--daemon");
+        argv.add (hotspot_helper_binary);
+        argv.add ("start");
         argv.add ("--pidfile"); argv.add (pidfile);
         argv.add ("--logfile"); argv.add (logfile);
         argv.add ("--ready-file"); argv.add (ready_file);
-        argv.add ("-g"); argv.add (gateway);
+        argv.add ("--gateway"); argv.add (gateway);
 
+        string helper_security = "none";
         if (passphrase_file != "") {
             argv.add ("--passphrase-file");
             argv.add (passphrase_file);
+            helper_security = (security == WifiKeyMgmt.SAE) ? "wpa3" : "wpa2";
         }
-        if (security == WifiKeyMgmt.SAE) {
-            argv.add ("-w"); argv.add ("3");
-        }
-        if (band == WifiBand.BAND_5GHZ) {
-            argv.add ("--freq-band"); argv.add ("5");
-        } else {
-            argv.add ("--freq-band"); argv.add ("2.4");
-        }
+        argv.add ("--security"); argv.add (helper_security);
+        argv.add ("--band"); argv.add (band == WifiBand.BAND_5GHZ ? "5" : "2.4");
         if (hidden) {
             argv.add ("--hidden");
         }
-        argv.add ("-c"); argv.add (channel.to_string ());
+        argv.add ("--channel"); argv.add (channel.to_string ());
+        argv.add ("--ap-iface"); argv.add (ap_interface);
+        argv.add ("--uplink-iface");
+        argv.add (uplink_interface == NetworkInterface.NONE ? "none" : uplink_interface);
+        argv.add ("--ssid"); argv.add (ssid);
+        return argv;
+    }
 
-        if (uplink_interface == NetworkInterface.NONE) {
-            argv.add ("-m");
-            argv.add ("none");
-            argv.add ("--");
-            argv.add (ap_interface);
-        } else {
-            argv.add ("--");
-            argv.add (ap_interface);
-            argv.add (uplink_interface);
-        }
-        argv.add (ssid);
+    public GLib.GenericArray<string> build_stop_create_ap_command (
+        string hotspot_helper_binary,
+        string pid
+    ) {
+        var argv = new GLib.GenericArray<string> ();
+        argv.add ("pkexec");
+        argv.add (hotspot_helper_binary);
+        argv.add ("stop");
+        argv.add ("--pid"); argv.add (pid);
         return argv;
     }
 

@@ -47,18 +47,24 @@ install_data(
   rename: 'LICENSE.create_ap',
 )
 
-polkit_actions_dir = get_option('datadir') / 'polkit-1' / 'actions'
-polkit_rules_dir = get_option('datadir') / 'polkit-1' / 'rules.d'
+polkit_base_dir = get_option('polkit-dir') != '' ? get_option('polkit-dir') : get_option('datadir') / 'polkit-1'
+polkit_actions_dir = polkit_base_dir / 'actions'
+polkit_rules_dir = polkit_base_dir / 'rules.d'
+
+hotspot_helper_installed_path = get_option('prefix') / create_ap_dir / 'hypr-hotspot-helper'
+hotspot_helper_dev_path = meson.current_build_dir() / 'vala' / 'hypr-hotspot-helper-dev'
 
 conf_data_polkit = configuration_data()
-conf_data_polkit.set('CREATE_AP_PATH', get_option('prefix') / get_option('libexecdir') / 'hypr-network-manager' / 'hypr-create-ap')
-conf_data_polkit.set('CREATE_AP_DEV_PATH', meson.current_source_dir() / 'scripts' / 'hypr-create-ap' / 'hypr-create-ap')
+conf_data_polkit.set('HOTSPOT_HELPER_PATH', hotspot_helper_installed_path)
+conf_data_polkit.set('HOTSPOT_HELPER_DEV_PATH', hotspot_helper_dev_path)
 
-install_data(
-  'packaging/polkit/20-hypr-network-manager-create-ap.rules',
-  install_dir: polkit_rules_dir,
-  install_mode: 'rw-r--r--',
-)
+if get_option('install-polkit')
+  install_data(
+    'packaging/polkit/20-hypr-network-manager-create-ap.rules',
+    install_dir: polkit_rules_dir,
+    install_mode: 'rw-r--r--',
+  )
+endif
 
 configure_file(
   input: 'packaging/polkit/org.hypr-network-manager.create-ap.policy.in',

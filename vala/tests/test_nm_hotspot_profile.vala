@@ -246,14 +246,14 @@ private static void test_gateway_selection () {
 
 private static void test_create_ap_command_uses_credential_file () {
     var command = NmHotspotUtils.build_create_ap_command (
-        "/opt/create_ap",
-        "/run/user/1000/hynm.pid",
-        "/state/hynm.log",
-        "/run/user/1000/hynm.ready",
+        "/usr/libexec/hypr-network-manager/hypr-hotspot-helper",
+        "/run/user/1000/hypr-network-manager/create-ap-wlo1.pid",
+        "/run/user/1000/hypr-network-manager/create-ap-wlo1.log",
+        "/run/user/1000/hypr-network-manager/create-ap-wlo1.ready",
         "192.168.14.1",
-        "/run/user/1000/hynm.passphrase",
-        "wpa-psk",
-        "bg",
+        "/run/user/1000/hypr-network-manager/create-ap-wlo1.passphrase",
+        WifiKeyMgmt.WPA_PSK,
+        WifiBand.BAND_2GHZ,
         false,
         11,
         "wlo1",
@@ -261,14 +261,45 @@ private static void test_create_ap_command_uses_credential_file () {
         "Private AP");
 
     string joined = string.joinv (" ", (string[]) command.data);
-    assert (joined.contains ("--passphrase-file"));
-    assert (joined.contains ("/run/user/1000/hynm.passphrase"));
-    assert (joined.contains ("-g 192.168.14.1"));
-    assert (joined.has_suffix ("-- wlo1 wlo1 Private AP"));
+    assert (joined.has_prefix ("pkexec /usr/libexec/hypr-network-manager/hypr-hotspot-helper start "));
+    assert (joined.contains ("--passphrase-file /run/user/1000/hypr-network-manager/create-ap-wlo1.passphrase"));
+    assert (joined.contains ("--security wpa2"));
+    assert (joined.contains ("--band 2.4"));
+    assert (joined.contains ("--gateway 192.168.14.1"));
+    assert (joined.contains ("--channel 11"));
+    assert (joined.contains ("--ap-iface wlo1"));
+    assert (joined.contains ("--uplink-iface wlo1"));
+    assert (joined.has_suffix ("--ssid Private AP"));
 
     // The builder deliberately has no passphrase parameter; only the path to
     // the private credential file can reach the process argument vector.
     assert (!joined.contains ("correct horse battery staple"));
+
+    var wpa3_cmd = NmHotspotUtils.build_create_ap_command (
+        "/usr/libexec/hypr-network-manager/hypr-hotspot-helper",
+        "/run/user/1000/hypr-network-manager/create-ap-wlo1.pid",
+        "/run/user/1000/hypr-network-manager/create-ap-wlo1.log",
+        "/run/user/1000/hypr-network-manager/create-ap-wlo1.ready",
+        "192.168.14.1",
+        "/run/user/1000/hypr-network-manager/create-ap-wlo1.passphrase",
+        WifiKeyMgmt.SAE,
+        WifiBand.BAND_5GHZ,
+        true,
+        36,
+        "wlo1",
+        NetworkInterface.NONE,
+        "Hidden 5G");
+    string wpa3_joined = string.joinv (" ", (string[]) wpa3_cmd.data);
+    assert (wpa3_joined.contains ("--security wpa3"));
+    assert (wpa3_joined.contains ("--band 5"));
+    assert (wpa3_joined.contains ("--hidden"));
+    assert (wpa3_joined.contains ("--uplink-iface none"));
+
+    var stop_cmd = NmHotspotUtils.build_stop_create_ap_command (
+        "/usr/libexec/hypr-network-manager/hypr-hotspot-helper",
+        "4242");
+    assert (string.joinv (" ", (string[]) stop_cmd.data)
+        == "pkexec /usr/libexec/hypr-network-manager/hypr-hotspot-helper stop --pid 4242");
 }
 
 private static int main (string[] args) {

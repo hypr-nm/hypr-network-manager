@@ -4,4 +4,6 @@ namespace Constants {
     public const string VERSION = @VERSION@;
     public const string CREATE_AP_PATH = @CREATE_AP_PATH@;
     public const string CREATE_AP_DEV_PATH = @CREATE_AP_DEV_PATH@;
+    public const string HOTSPOT_HELPER_PATH = @HOTSPOT_HELPER_PATH@;
+    public const string HOTSPOT_HELPER_DEV_PATH = @HOTSPOT_HELPER_DEV_PATH@;
 }

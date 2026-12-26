@@ -12,8 +12,16 @@ conf_data = configuration_data()
 conf_data.set_quoted('GETTEXT_PACKAGE', meson.project_name())
 conf_data.set_quoted('LOCALEDIR', get_option('prefix') / get_option('localedir'))
 conf_data.set_quoted('VERSION', meson.project_version())
-conf_data.set_quoted('CREATE_AP_PATH', get_option('prefix') / get_option('libexecdir') / 'hypr-network-manager' / 'hypr-create-ap')
-conf_data.set_quoted('CREATE_AP_DEV_PATH', meson.project_source_root() / 'scripts' / 'hypr-create-ap' / 'hypr-create-ap')
+create_ap_installed_path = get_option('prefix') / get_option('libexecdir') / 'hypr-network-manager' / 'hypr-create-ap'
+create_ap_dev_path = meson.project_source_root() / 'scripts' / 'hypr-create-ap' / 'hypr-create-ap'
+hotspot_helper_dir = get_option('libexecdir') / 'hypr-network-manager'
+hotspot_helper_installed_path = get_option('prefix') / hotspot_helper_dir / 'hypr-hotspot-helper'
+hotspot_helper_dev_path = meson.current_build_dir() / 'hypr-hotspot-helper-dev'
+
+conf_data.set_quoted('CREATE_AP_PATH', create_ap_installed_path)
+conf_data.set_quoted('CREATE_AP_DEV_PATH', create_ap_dev_path)
+conf_data.set_quoted('HOTSPOT_HELPER_PATH', hotspot_helper_installed_path)
+conf_data.set_quoted('HOTSPOT_HELPER_DEV_PATH', hotspot_helper_dev_path)
 
 config_file = configure_file(
   input: 'src/config.vala.in',
@@ -40,6 +48,29 @@ nl80211_client_lib = static_library(
   'nl80211-client',
   'src/backend/utils/nl80211_client.c',
   dependencies: [libnl_dep, libnl_genl_dep],
+  install: false,
+)
+
+hotspot_helper_core_lib = static_library(
+  'hypr-hotspot-helper-core',
+  'src/backend/helper/hypr_hotspot_helper_core.c',
+  install: false,
+)
+
+executable(
+  'hypr-hotspot-helper',
+  'src/backend/helper/hypr_hotspot_helper_main.c',
+  c_args: ['-DHYPR_CREATE_AP_PATH="' + create_ap_installed_path + '"'],
+  link_with: hotspot_helper_core_lib,
+  install: true,
+  install_dir: hotspot_helper_dir,
+)
+
+executable(
+  'hypr-hotspot-helper-dev',
+  'src/backend/helper/hypr_hotspot_helper_main.c',
+  c_args: ['-DHYPR_CREATE_AP_PATH="' + create_ap_dev_path + '"'],
+  link_with: hotspot_helper_core_lib,
   install: false,
 )
 
@@ -177,6 +208,16 @@ nl80211_client_test = executable(
 )
 
 test('nl80211-client', nl80211_client_test)
+
+hotspot_helper_test = executable(
+  'test-hotspot-helper',
+  'tests/test_hotspot_helper.c',
+  link_with: hotspot_helper_core_lib,
+  override_options: ['b_ndebug=false'],
+  install: false,
+)
+
+test('hotspot-helper', hotspot_helper_test)
 
 nm_hotspot_profile_test = executable(
   'test-nm-hotspot-profile',

@@ -21,6 +21,7 @@ using HyprNetworkManager.Models;
 
 public class HotspotService : GLib.Object {
     private const string CREATE_AP_PROGRAM = "hypr-create-ap";
+    private const string HOTSPOT_HELPER_PROGRAM = "hypr-hotspot-helper";
     private const string INIT_PROCESS_PID = "1";
 
     private NM.Client nm_client;
@@ -53,21 +54,29 @@ public class HotspotService : GLib.Object {
         log_debug ("hotspot-service", message);
     }
 
-    private string? get_create_ap_path () {
-        string vendored = Constants.CREATE_AP_PATH;
-        if (vendored != "" && FileUtils.test (vendored, FileTest.EXISTS | FileTest.IS_EXECUTABLE)) {
-            return vendored;
+    private string? get_hotspot_helper_path () {
+        string installed_helper = Constants.HOTSPOT_HELPER_PATH;
+        string installed_script = Constants.CREATE_AP_PATH;
+        if (installed_helper != ""
+            && installed_script != ""
+            && FileUtils.test (installed_helper, FileTest.EXISTS | FileTest.IS_EXECUTABLE)
+            && FileUtils.test (installed_script, FileTest.EXISTS | FileTest.IS_EXECUTABLE)) {
+            return installed_helper;
         }
-        string dev = Constants.CREATE_AP_DEV_PATH;
-        if (dev != "" && dev != vendored
-            && FileUtils.test (dev, FileTest.EXISTS | FileTest.IS_EXECUTABLE)) {
-            return dev;
+        string dev_helper = Constants.HOTSPOT_HELPER_DEV_PATH;
+        string dev_script = Constants.CREATE_AP_DEV_PATH;
+        if (dev_helper != ""
+            && dev_script != ""
+            && dev_helper != installed_helper
+            && FileUtils.test (dev_helper, FileTest.EXISTS | FileTest.IS_EXECUTABLE)
+            && FileUtils.test (dev_script, FileTest.EXISTS | FileTest.IS_EXECUTABLE)) {
+            return dev_helper;
         }
-        return GLib.Environment.find_program_in_path (CREATE_AP_PROGRAM);
+        return null;
     }
 
     private string create_ap_process_pattern (string iface) {
-        return "bash.*%s.*%s".printf (
+        return "bash.*%s.*[[:space:]]%s($|[[:space:]])".printf (
             Regex.escape_string (CREATE_AP_PROGRAM),
             Regex.escape_string (iface));
     }
@@ -162,8 +171,8 @@ public class HotspotService : GLib.Object {
 
     private GLib.GenericArray<string> missing_create_ap_requirements () {
         var missing = new GLib.GenericArray<string> ();
-        if (get_create_ap_path () == null) {
-            missing.add (CREATE_AP_PROGRAM);
+        if (get_hotspot_helper_path () == null) {
+            missing.add (HOTSPOT_HELPER_PROGRAM);
         }
         foreach (string tool in new string[] {
                 "hostapd",
@@ -214,22 +223,6 @@ public class HotspotService : GLib.Object {
         return directory;
     }
 
-    private string create_ap_state_dir () throws Error {
-        string directory = Path.build_filename (
-            Environment.get_user_state_dir (),
-            "hypr-network-manager");
-        if (DirUtils.create_with_parents (directory, 0700) != 0
-            && !FileUtils.test (directory, FileTest.IS_DIR)) {
-            throw new IOError.FAILED (
-                "Unable to create the hotspot state directory");
-        }
-        if (FileUtils.chmod (directory, 0700) != 0) {
-            throw new IOError.FAILED (
-                "Unable to secure the hotspot state directory");
-        }
-        return directory;
-    }
-
     private void write_private_file (
         string path,
         string contents
@@ -257,7 +250,7 @@ public class HotspotService : GLib.Object {
 
     private string create_ap_log_path (string iface) throws Error {
         return Path.build_filename (
-            create_ap_state_dir (),
+            create_ap_runtime_dir (),
             "create-ap-%s.log".printf (iface));
     }
 
@@ -440,16 +433,18 @@ public class HotspotService : GLib.Object {
     }
 
     private async void stop_create_ap_pid (
-        string create_ap_bin,
+        string hotspot_helper_bin,
         string pid,
         Cancellable? cancellable
     ) throws Error {
-        string[] argv = {
-            "pkexec",
-            create_ap_bin,
-            "--stop",
-            pid
-        };
+        var command = NmHotspotUtils.build_stop_create_ap_command (
+            hotspot_helper_bin,
+            pid);
+        string[] argv = new string[command.length + 1];
+        for (int i = 0; i < command.length; i++) {
+            argv[i] = command[i];
+        }
+        argv[command.length] = null;
         var stop_proc = new GLib.Subprocess.newv (
             argv,
             GLib.SubprocessFlags.NONE);
@@ -779,7 +774,12 @@ public class HotspotService : GLib.Object {
                     resolved_uplink_iface));
         }
         if (use_create_ap) {
-            string create_ap_bin = get_create_ap_path () ?? CREATE_AP_PROGRAM;
+            string? resolved_helper = get_hotspot_helper_path ();
+            if (resolved_helper == null) {
+                throw new IOError.NOT_FOUND (
+                    "Hotspot helper executable is unavailable");
+            }
+            string create_ap_bin = resolved_helper;
             string pidfile = create_ap_runtime_path (
                 resolved_ap_iface,
                 HotspotRuntimeFile.PID);
@@ -1136,7 +1136,7 @@ public class HotspotService : GLib.Object {
             }
         }
 
-        string? available_create_ap = get_create_ap_path ();
+        string? available_create_ap = get_hotspot_helper_path ();
         if (available_create_ap != null && dev != null) {
             string pidfile = create_ap_runtime_path (
                 dev.get_iface (),
@@ -1185,7 +1185,12 @@ public class HotspotService : GLib.Object {
         }
 
         if (has_create_ap ()) {
-            string create_ap_bin = get_create_ap_path () ?? CREATE_AP_PROGRAM;
+            string? resolved_helper = get_hotspot_helper_path ();
+            if (resolved_helper == null) {
+                throw new IOError.NOT_FOUND (
+                    "Hotspot helper executable is unavailable");
+            }
+            string create_ap_bin = resolved_helper;
             if (dev != null) {
                 try {
                     string[] pgrep_argv = {
@@ -1415,7 +1420,7 @@ public class HotspotService : GLib.Object {
     }
 
     private static bool is_valid_interface_name (string name) {
-        if (name == "" || name.length > 15) {
+        if (name == "" || name.length > 15 || name[0] == '-' || name[0] == '.') {
             return false;
         }
         for (int i = 0; i < name.length; i++) {
@@ -1427,6 +1432,9 @@ public class HotspotService : GLib.Object {
                 || c == '.'
                 || c == '-';
             if (!is_valid_char) {
+                return false;
+            }
+            if (c == '.' && i + 1 < name.length && name[i + 1] == '.') {
                 return false;
             }
         }

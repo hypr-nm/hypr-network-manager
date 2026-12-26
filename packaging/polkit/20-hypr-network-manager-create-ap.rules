@@ -1,13 +1,14 @@
 // Allow members of the wheel/sudo groups to start/stop the hypr-network-manager
-// hotspot helper (create_ap) without an authentication prompt. Other users
-// still get a single auth_admin prompt per pkexec invocation.
+// hotspot helper (hypr-hotspot-helper) without an authentication prompt. Other
+// users still get an auth_admin prompt per pkexec invocation.
 //
 // SECURITY: this rule intentionally matches ONLY the installed action
 // (org.hypr-network-manager.create-ap), whose exec.path is the root-owned
-// libexec copy. It must NOT cover the .dev action, whose exec.path points at
-// the user-writable source tree — granting Result.YES there would let any user
-// who can overwrite that one script execute arbitrary code as root with no
-// prompt. The .dev action therefore always falls through to auth_admin.
+// narrowed libexec helper binary. It must NOT cover the .dev action, whose
+// exec.path points at the user-writable build tree — granting Result.YES there
+// would let any user who can overwrite that binary execute arbitrary code as
+// root with no prompt. The .dev action therefore always falls through to
+// auth_admin.
 
 polkit.addRule(function(action, subject) {
     if (action.id == "org.hypr-network-manager.create-ap") {
