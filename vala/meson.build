@@ -331,7 +331,13 @@ css_fallback_test = executable(
   dependencies: [gtk_dep, gio_dep],
   install: false,
 )
-test('CSS fallback', css_fallback_test)
+test(
+  'CSS fallback',
+  css_fallback_test,
+  args: [
+    meson.project_source_root() / 'dotfiles' / 'hypr-network-manager' / 'themes',
+  ],
+)
 
 hotspot_controller_test = executable(
   'test-hotspot-controller',
