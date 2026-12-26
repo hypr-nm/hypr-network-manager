@@ -15,6 +15,12 @@ private class FakeHotspotClient : Object, IHotspotClient {
     public string next_ssid = "HotspotAP";
     public int band_calls = 0;
     public bool delay_band = false;
+    public int save_calls = 0;
+    public int enable_calls = 0;
+    public int disable_calls = 0;
+    public bool fail_save = false;
+    public bool fail_enable = false;
+    public bool fail_disable = false;
 
     public async HotspotConfig get_hotspot_status (
         Cancellable? cancellable = null
@@ -47,6 +53,10 @@ private class FakeHotspotClient : Object, IHotspotClient {
         string uplink_interface,
         Cancellable? cancellable = null
     ) throws Error {
+        save_calls++;
+        if (fail_save) {
+            throw new IOError.FAILED ("save failed");
+        }
     }
 
     public async bool enable_hotspot_async (
@@ -60,6 +70,10 @@ private class FakeHotspotClient : Object, IHotspotClient {
         string uplink_interface,
         Cancellable? cancellable = null
     ) throws Error {
+        enable_calls++;
+        if (fail_enable) {
+            throw new IOError.FAILED ("enable failed");
+        }
         return true;
     }
 
@@ -96,6 +110,10 @@ private class FakeHotspotClient : Object, IHotspotClient {
     public async bool disable_hotspot_async (
         Cancellable? cancellable = null
     ) throws Error {
+        disable_calls++;
+        if (fail_disable) {
+            throw new IOError.FAILED ("disable failed");
+        }
         return true;
     }
 }
@@ -223,6 +241,119 @@ private static void test_band_support_supersedes_stale_query () {
     controller.dispose_controller ();
 }
 
+private static void test_status_refresh_coalesces_queued_calls () {
+    var fake = new FakeHotspotClient ();
+    fake.delay_status = true;
+    var controller = new MainWindowHotspotController (fake);
+    var loop = new MainLoop ();
+    int loaded = 0;
+
+    controller.status_loaded.connect ((cfg) => {
+        loaded++;
+        if (loaded == 2) {
+            loop.quit ();
+        }
+    });
+
+    // Three calls while in flight coalesce into at most 2 total backend fetches.
+    controller.refresh_status ();
+    controller.refresh_status ();
+    controller.refresh_status ();
+
+    bool timed_out = false;
+    uint timeout_id = 0;
+    timeout_id = Timeout.add (1000, () => {
+        timeout_id = 0;
+        timed_out = true;
+        loop.quit ();
+        return Source.REMOVE;
+    });
+    loop.run ();
+    if (timeout_id != 0) {
+        Source.remove (timeout_id);
+    }
+
+    assert (!timed_out);
+    assert (fake.status_calls == 2);
+    assert (loaded == 2);
+    controller.dispose_controller ();
+}
+
+private static void run_bounded_loop (MainLoop loop) {
+    bool timed_out = false;
+    uint tid = 0;
+    tid = Timeout.add (1000, () => {
+        tid = 0;
+        timed_out = true;
+        loop.quit ();
+        return Source.REMOVE;
+    });
+    loop.run ();
+    if (tid != 0) {
+        Source.remove (tid);
+    }
+    assert (!timed_out);
+}
+
+private static void test_save_enable_disable_success_and_failure () {
+    var fake = new FakeHotspotClient ();
+    var controller = new MainWindowHotspotController (fake);
+    var loop = new MainLoop ();
+    int save_ok = 0;
+    int save_err = 0;
+    int enable_ok = 0;
+    int enable_err = 0;
+    int disable_ok = 0;
+    int disable_err = 0;
+
+    controller.save_succeeded.connect (() => { save_ok++; loop.quit (); });
+    controller.save_failed.connect ((m) => { save_err++; loop.quit (); });
+    controller.enable_succeeded.connect (() => { enable_ok++; loop.quit (); });
+    controller.enable_failed.connect ((m) => { enable_err++; loop.quit (); });
+    controller.disable_succeeded.connect (() => { disable_ok++; loop.quit (); });
+    controller.disable_failed.connect ((m) => { disable_err++; loop.quit (); });
+
+    var req = controller.build_request (
+        "DeskAP",
+        "password123",
+        HotspotSecurityIndex.WPA_PSK,
+        WifiBand.BAND_2GHZ,
+        false,
+        HotspotTimeoutIndex.DISABLED,
+        "wlan0",
+        "eth0"
+    );
+
+    controller.request_save (req);
+    run_bounded_loop (loop);
+    assert (save_ok == 1);
+
+    fake.fail_save = true;
+    controller.request_save (req);
+    run_bounded_loop (loop);
+    assert (save_err == 1);
+
+    controller.request_enable (req);
+    run_bounded_loop (loop);
+    assert (enable_ok == 1);
+
+    fake.fail_enable = true;
+    controller.request_enable (req);
+    run_bounded_loop (loop);
+    assert (enable_err == 1);
+
+    controller.request_disable ();
+    run_bounded_loop (loop);
+    assert (disable_ok == 1);
+
+    fake.fail_disable = true;
+    controller.request_disable ();
+    run_bounded_loop (loop);
+    assert (disable_err == 1);
+
+    controller.dispose_controller ();
+}
+
 public static int main (string[] args) {
     Test.init (ref args);
     Test.add_func ("/hotspot-controller/request-mapping", test_request_mapping);
@@ -245,6 +376,14 @@ public static int main (string[] args) {
     Test.add_func (
         "/hotspot-controller/band-support-supersedes-stale",
         test_band_support_supersedes_stale_query
+    );
+    Test.add_func (
+        "/hotspot-controller/status-refresh-coalesces-queued",
+        test_status_refresh_coalesces_queued_calls
+    );
+    Test.add_func (
+        "/hotspot-controller/save-enable-disable-paths",
+        test_save_enable_disable_success_and_failure
     );
     return Test.run ();
 }
