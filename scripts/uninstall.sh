@@ -6,6 +6,13 @@ INSTALL_PREFIX="${INSTALL_PREFIX:-}"
 SYSTEM_CONFIG_DIR="/etc/xdg/hypr-network-manager"
 CONFIG_TARGET_DIR=""
 BINARY_PATH=""
+LIBEXEC_SCRIPT_PATH=""
+LIBEXEC_HELPER_PATH=""
+LICENSE_DIR=""
+POLKIT_RULES_FILE=""
+POLKIT_ACTION_FILE=""
+POLKIT_DEV_ACTION_FILE=""
+LOCALE_DIR=""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
@@ -94,28 +101,129 @@ configure_targets() {
   fi
 
   BINARY_PATH="$INSTALL_PREFIX/bin/hypr-network-manager"
+  LIBEXEC_SCRIPT_PATH="$INSTALL_PREFIX/libexec/hypr-network-manager/hypr-create-ap"
+  LIBEXEC_HELPER_PATH="$INSTALL_PREFIX/libexec/hypr-network-manager/hypr-hotspot-helper"
+  LICENSE_DIR="$INSTALL_PREFIX/share/licenses/hypr-network-manager"
+  POLKIT_RULES_FILE="$INSTALL_PREFIX/share/polkit-1/rules.d/20-hypr-network-manager-create-ap.rules"
+  POLKIT_ACTION_FILE="$INSTALL_PREFIX/share/polkit-1/actions/org.hypr-network-manager.create-ap.policy"
+  POLKIT_DEV_ACTION_FILE="$INSTALL_PREFIX/share/polkit-1/actions/org.hypr-network-manager.create-ap.dev.policy"
+  LOCALE_DIR="$INSTALL_PREFIX/share/locale"
 
   log "Uninstall scope: $INSTALL_SCOPE"
   log "Binary target: $BINARY_PATH"
+  log "Create-ap script target: $LIBEXEC_SCRIPT_PATH"
+  log "Hotspot helper target: $LIBEXEC_HELPER_PATH"
+  log "License target: $LICENSE_DIR"
+  log "Polkit rules target: $POLKIT_RULES_FILE"
+  log "Polkit actions target: $(dirname "$POLKIT_ACTION_FILE")"
+  log "Locale target: $LOCALE_DIR"
   log "Config/theme target: $CONFIG_TARGET_DIR"
 }
 
-remove_binary() {
+file_exists() {
+  local path="$1"
   if [[ "$INSTALL_SCOPE" == "system" ]]; then
-    if run_with_privilege test -f "$BINARY_PATH"; then
-      run_with_privilege rm -f "$BINARY_PATH"
-      log "Removed binary: $BINARY_PATH"
-    else
-      log "Binary not found: $BINARY_PATH"
-    fi
+    run_with_privilege test -f "$path"
+  else
+    [[ -f "$path" ]]
+  fi
+}
+
+rm_file() {
+  local path="$1"
+  if [[ "$INSTALL_SCOPE" == "system" ]]; then
+    run_with_privilege rm -f "$path"
+  else
+    rm -f "$path"
+  fi
+}
+
+rmdir_if_empty() {
+  local dir="$1"
+  if [[ -z "$dir" || "$dir" == "/" ]]; then
+    printf '[uninstall] refusing to remove unsafe directory: %s\n' "$dir" >&2
     return
   fi
+  if [[ "$INSTALL_SCOPE" == "system" ]]; then
+    run_with_privilege rmdir "$dir" 2>/dev/null || true
+  else
+    rmdir "$dir" 2>/dev/null || true
+  fi
+}
 
-  if [[ -f "$BINARY_PATH" ]]; then
-    rm -f "$BINARY_PATH"
+remove_binary() {
+  if file_exists "$BINARY_PATH"; then
+    rm_file "$BINARY_PATH"
     log "Removed binary: $BINARY_PATH"
   else
     log "Binary not found: $BINARY_PATH"
+  fi
+}
+
+remove_libexec_script() {
+  local helper_file
+  for helper_file in "$LIBEXEC_SCRIPT_PATH" "$LIBEXEC_HELPER_PATH"; do
+    if file_exists "$helper_file"; then
+      rm_file "$helper_file"
+      log "Removed libexec helper: $helper_file"
+    else
+      log "Libexec helper not found: $helper_file"
+    fi
+  done
+  rmdir_if_empty "$(dirname "$LIBEXEC_SCRIPT_PATH")"
+}
+
+remove_polkit_files() {
+  local file
+  local polkit_files=("$POLKIT_RULES_FILE" "$POLKIT_ACTION_FILE" "$POLKIT_DEV_ACTION_FILE")
+  if [[ "$INSTALL_SCOPE" == "system" && "$INSTALL_PREFIX" != "/usr" ]]; then
+    polkit_files+=(
+      "/usr/share/polkit-1/rules.d/20-hypr-network-manager-create-ap.rules"
+      "/usr/share/polkit-1/actions/org.hypr-network-manager.create-ap.policy"
+      "/usr/share/polkit-1/actions/org.hypr-network-manager.create-ap.dev.policy"
+    )
+  fi
+  for file in "${polkit_files[@]}"; do
+    if file_exists "$file"; then
+      rm_file "$file"
+      log "Removed polkit file: $file"
+    fi
+  done
+  rmdir_if_empty "$(dirname "$POLKIT_RULES_FILE")"
+  rmdir_if_empty "$(dirname "$POLKIT_ACTION_FILE")"
+}
+
+remove_licenses() {
+  local license license_file removed_any=false
+  for license in LICENSE LICENSE.create_ap; do
+    license_file="$LICENSE_DIR/$license"
+    if file_exists "$license_file"; then
+      rm_file "$license_file"
+      log "Removed license file: $license_file"
+      removed_any=true
+    fi
+  done
+  if [[ "$removed_any" == true ]]; then
+    rmdir_if_empty "$LICENSE_DIR"
+  fi
+}
+
+remove_locales() {
+  local mo_file mo_dir locale_dir removed_any=false
+  for mo_file in "$LOCALE_DIR"/*/LC_MESSAGES/hypr-network-manager.mo; do
+    [[ -f "$mo_file" ]] || continue
+    mo_dir="$(dirname "$mo_file")"
+    locale_dir="$(dirname "$mo_dir")"
+    if file_exists "$mo_file"; then
+      rm_file "$mo_file"
+      log "Removed locale file: $mo_file"
+      removed_any=true
+      rmdir_if_empty "$mo_dir"
+      rmdir_if_empty "$locale_dir"
+    fi
+  done
+  if [[ "$removed_any" == false ]]; then
+    log "No locale files found in: $LOCALE_DIR"
   fi
 }
 
@@ -154,17 +262,22 @@ remove_defaults() {
       removed_any=true
     fi
 
-    local css_file css_name
-    for css_file in "$PROJECT_ROOT/themes"/*.css; do
-      css_name="$(basename "$css_file")"
-      if [[ "$css_name" == "base.css" ]]; then
-        continue
-      fi
-      if [[ -f "$user_themes_dir/$css_name" ]]; then
-        rm -f "$user_themes_dir/$css_name"
-        removed_any=true
-      fi
-    done
+    local src_themes_dir="$PROJECT_ROOT/dotfiles/hypr-network-manager/themes"
+    if [[ -d "$src_themes_dir" ]]; then
+      local src_file rel_path dst_file dst_dir
+      while IFS= read -r -d '' src_file; do
+        rel_path="${src_file#"$src_themes_dir/"}"
+        dst_file="$user_themes_dir/$rel_path"
+        if [[ -f "$dst_file" ]]; then
+          rm -f "$dst_file"
+          removed_any=true
+          dst_dir="$(dirname "$dst_file")"
+          if [[ "$dst_dir" != "$user_themes_dir" ]]; then
+            rmdir "$dst_dir" 2>/dev/null || true
+          fi
+        fi
+      done < <(find "$src_themes_dir" -type f -print0)
+    fi
 
     rmdir "$user_themes_dir" 2>/dev/null || true
   fi
@@ -185,6 +298,12 @@ Uninstall completed.
 
 Removed targets:
   Binary: $BINARY_PATH
+  Create-ap script: $LIBEXEC_SCRIPT_PATH
+  Hotspot helper: $LIBEXEC_HELPER_PATH
+  Polkit rules: $POLKIT_RULES_FILE
+  Polkit actions: $(dirname "$POLKIT_ACTION_FILE")
+  Licenses: $LICENSE_DIR
+  Locale files: $LOCALE_DIR
   Config/themes: $CONFIG_TARGET_DIR
 EOF
 }
@@ -193,6 +312,10 @@ main() {
   choose_install_scope
   configure_targets
   remove_binary
+  remove_libexec_script
+  remove_polkit_files
+  remove_licenses
+  remove_locales
   remove_defaults
   print_summary
 }
