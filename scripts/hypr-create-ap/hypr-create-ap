@@ -836,19 +836,6 @@ _cleanup() {
         rm -f -- "$CONFDIR/wifi_iface_forwarding"
     fi
 
-    if [[ -n "$CONFDIR" && -f "$CONFDIR/firewalld_prev_zone" ]] \
-        && command -v firewall-cmd > /dev/null 2>&1 \
-        && firewall-cmd --state > /dev/null 2>&1; then
-        local prev_zone
-        prev_zone=$(cat "$CONFDIR/firewalld_prev_zone" 2> /dev/null || true)
-        if [[ -n "$prev_zone" ]]; then
-            firewall-cmd --zone="$prev_zone" --change-interface="${WIFI_IFACE}" > /dev/null 2>&1 || true
-        else
-            firewall-cmd --zone=trusted --remove-interface="${WIFI_IFACE}" > /dev/null 2>&1 || true
-        fi
-        rm -f -- "$CONFDIR/firewalld_prev_zone"
-    fi
-
     [[ -n "$CONFDIR" ]] && rm -rf -- "$CONFDIR"
 
     local found=0
@@ -2139,12 +2126,10 @@ if [[ "$SHARE_METHOD" != "none" ]]; then
         iptables -w -I FORWARD -i ${WIFI_IFACE} -s ${GATEWAY%.*}.0/24 -j ACCEPT || die
         iptables -w -I FORWARD -i ${INTERNET_IFACE} -d ${GATEWAY%.*}.0/24 -j ACCEPT || die
         if command -v firewall-cmd > /dev/null 2>&1 && firewall-cmd --state > /dev/null 2>&1; then
-            FIREWALLD_CUR_ZONE=$(firewall-cmd --get-zone-of-interface="${WIFI_IFACE}" 2> /dev/null || true)
-            if [[ "$FIREWALLD_CUR_ZONE" != "trusted" ]]; then
-                printf '%s\n' "$FIREWALLD_CUR_ZONE" > "$CONFDIR/firewalld_prev_zone"
-                if firewall-cmd --zone=trusted --change-interface="${WIFI_IFACE}" > /dev/null 2>&1; then
-                    echo "Added ${WIFI_IFACE} to firewalld trusted zone (runtime)"
-                fi
+            FIREWALLD_IFACE_ZONE=$(firewall-cmd --get-zone-of-interface="${WIFI_IFACE}" 2> /dev/null || true)
+            FIREWALLD_SRC_ZONE=$(firewall-cmd --get-zone-of-source="${GATEWAY%.*}.0/24" 2> /dev/null || true)
+            if [[ -z "$FIREWALLD_IFACE_ZONE" && -z "$FIREWALLD_SRC_ZONE" ]]; then
+                echo "WARN: firewalld is active and ${WIFI_IFACE} (${GATEWAY%.*}.0/24) has no explicit firewalld zone; client DHCP (67/udp), DNS (5353), or forwarding may be blocked by the default zone." >&2
             fi
         fi
         echo 1 > /proc/sys/net/ipv4/conf/$INTERNET_IFACE/forwarding || die
