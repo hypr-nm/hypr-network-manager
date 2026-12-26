@@ -5,7 +5,7 @@
 // SECURITY: this rule intentionally matches ONLY the installed action
 // (org.hypr-network-manager.create-ap), whose exec.path is the root-owned
 // narrowed libexec helper binary. It must NOT cover the .dev action, whose
-// exec.path points at the user-writable build tree — granting Result.YES there
+// exec.path points at the user-writable build tree -- granting Result.YES there
 // would let any user who can overwrite that binary execute arbitrary code as
 // root with no prompt. The .dev action therefore always falls through to
 // auth_admin.
