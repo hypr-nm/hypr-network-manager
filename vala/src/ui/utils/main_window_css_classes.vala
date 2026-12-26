@@ -33,6 +33,7 @@ namespace MainWindowCssClasses {
     public const string PAGE_WIFI_DETAILS = "nm-page-wifi-details";
     public const string PAGE_WIFI_EDIT = "nm-page-wifi-edit";
     public const string PAGE_WIFI_ADD = "nm-page-wifi-add";
+    public const string PAGE_WIFI_SHARE = "nm-page-wifi-share";
     public const string PAGE_ETHERNET = "nm-page-ethernet";
     public const string PAGE_ETHERNET_DETAILS = "nm-page-ethernet-details";
     public const string PAGE_ETHERNET_EDIT = "nm-page-ethernet-edit";
@@ -122,14 +123,19 @@ namespace MainWindowCssClasses {
     public const string ICON_BUTTON = "nm-icon-button";
     public const string DETAILS_OPEN_BUTTON = "nm-details-open-button";
     public const string REFRESH_BUTTON = "nm-refresh-button";
-    public const string REFRESHING = "nm-refreshing";
-    public const string ADD_NETWORK_BUTTON = "nm-add-network-button";
+    public const string REFRESH_PROGRESS = "nm-refresh-progress";
     public const string ADD_BUTTON = "nm-add-button";
     public const string SAVED_PROFILES_BUTTON = "nm-saved-profiles-button";
     public const string CANCEL_BUTTON = "nm-cancel-button";
     public const string EDIT_APPLY_BUTTON = "nm-edit-apply-button";
     public const string SUGGESTED_ACTION = "suggested-action";
     public const string NAV_BACK = "nm-nav-back";
+
+    // QR Share
+    public const string QR_SHARE_CONTENT = "nm-qr-share-content";
+    public const string QR_SHARE_TITLE = "nm-qr-share-title";
+    public const string QR_SHARE_CODE_BOX = "nm-qr-share-code-box";
+    public const string QR_SHARE_DESCRIPTION = "nm-qr-share-description";
 
     // Generic appearance component bases (public API).
     // Added alongside existing specialized classes; specialized names remain
@@ -180,6 +186,8 @@ namespace MainWindowCssClasses {
     public const string EDIT_ADD_ACTIONS = "nm-add-actions";
     public const string EDIT_NOTE = "nm-edit-note";
     public const string EDIT_COLLAPSIBLE = "nm-edit-collapsible";
+    public const string IS_EXPANDED = "is-expanded";
+    public const string IS_COLLAPSED = "is-collapsed";
     public const string EDIT_SECTION_CONTENT = "nm-edit-section-content";
     public const string EDIT_SECTION_TOGGLE = "nm-edit-section-toggle";
     public const string EDIT_SECTION_TOGGLE_ROW = "nm-edit-section-toggle-row";

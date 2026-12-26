@@ -367,7 +367,7 @@ namespace HyprNetworkManager.UI.Views {
             var qr_code_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
             qr_code_box.halign = Gtk.Align.CENTER;
             qr_code_box.valign = Gtk.Align.CENTER;
-            qr_code_box.add_css_class ("nm-qr-share-code-box");
+            qr_code_box.add_css_class (MainWindowCssClasses.QR_SHARE_CODE_BOX);
             qr_code_box.margin_bottom = MainWindowUiMetrics.SPACING_COMPACT;
             qr_code_box.append (qr_widget);
 

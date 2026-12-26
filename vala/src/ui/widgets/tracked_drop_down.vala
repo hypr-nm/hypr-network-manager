@@ -48,13 +48,13 @@ namespace HyprNetworkManager.UI.Widgets {
 
             popover = new TrackedPopover (tracker);
             popover.set_has_arrow (false);
-            popover.add_css_class ("nm-dropdown-panel");
+            popover.add_css_class (MainWindowCssClasses.DROPDOWN_PANEL);
             popover.set_position (Gtk.PositionType.BOTTOM);
             popover.set_offset (0, 4);
 
             listbox = new Gtk.ListBox ();
             listbox.set_selection_mode (Gtk.SelectionMode.NONE);
-            listbox.add_css_class ("nm-dropdown-list");
+            listbox.add_css_class (MainWindowCssClasses.DROPDOWN_LIST);
 
             populate_listbox ();
 

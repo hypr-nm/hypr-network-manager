@@ -32,7 +32,7 @@ namespace HyprNetworkManager.UI.Widgets {
             this.progress_bar = progress_bar;
             this.progress_bar.set_opacity (0.0);
             this.progress_bar.set_visible (false);
-            this.progress_bar.add_css_class ("nm-refresh-progress");
+            this.progress_bar.add_css_class (MainWindowCssClasses.REFRESH_PROGRESS);
         }
 
         public void start () {

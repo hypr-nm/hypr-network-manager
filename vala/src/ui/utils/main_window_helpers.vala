@@ -220,12 +220,12 @@ public void set_collapsible_state (
     content_revealer.set_reveal_child (expanded);
     MainWindowIconResources.set_expand_indicator_icon (toggle_icon, expanded);
     if (expanded) {
-        container.add_css_class ("is-expanded");
-        container.remove_css_class ("is-collapsed");
+        container.add_css_class (MainWindowCssClasses.IS_EXPANDED);
+        container.remove_css_class (MainWindowCssClasses.IS_COLLAPSED);
         toggle_button.set_tooltip_text (_("Collapse section"));
     } else {
-        container.add_css_class ("is-collapsed");
-        container.remove_css_class ("is-expanded");
+        container.add_css_class (MainWindowCssClasses.IS_COLLAPSED);
+        container.remove_css_class (MainWindowCssClasses.IS_EXPANDED);
         toggle_button.set_tooltip_text (_("Expand section"));
     }
 }

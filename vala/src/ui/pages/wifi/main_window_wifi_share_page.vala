@@ -31,7 +31,7 @@ public class MainWindowWifiSharePage : Gtk.Box {
 
         this.add_css_class (MainWindowCssClasses.PAGE);
         this.add_css_class (MainWindowCssClasses.PAGE_SHELL_INSET);
-        this.add_css_class ("nm-page-wifi-share");
+        this.add_css_class (MainWindowCssClasses.PAGE_WIFI_SHARE);
         this.add_css_class (MainWindowCssClasses.PAGE_NETWORK_DETAILS);
 
         var nav_row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, MainWindowUiMetrics.SPACING_NONE);
@@ -49,18 +49,18 @@ public class MainWindowWifiSharePage : Gtk.Box {
         content_box.set_halign (Gtk.Align.CENTER);
         content_box.set_valign (Gtk.Align.CENTER);
         content_box.set_vexpand (true);
-        content_box.add_css_class ("nm-qr-share-content");
+        content_box.add_css_class (MainWindowCssClasses.QR_SHARE_CONTENT);
 
         this.ssid_label = new Gtk.Label ("");
         this.ssid_label.set_xalign (0.5f);
         this.ssid_label.set_halign (Gtk.Align.CENTER);
-        this.ssid_label.add_css_class ("nm-qr-share-title");
+        this.ssid_label.add_css_class (MainWindowCssClasses.QR_SHARE_TITLE);
         content_box.append (this.ssid_label);
 
         this.qr_container = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         this.qr_container.set_halign (Gtk.Align.CENTER);
         this.qr_container.set_valign (Gtk.Align.CENTER);
-        this.qr_container.add_css_class ("nm-qr-share-code-box");
+        this.qr_container.add_css_class (MainWindowCssClasses.QR_SHARE_CODE_BOX);
         content_box.append (this.qr_container);
 
         this.description_label = new Gtk.Label ("");
@@ -68,7 +68,7 @@ public class MainWindowWifiSharePage : Gtk.Box {
         this.description_label.set_halign (Gtk.Align.CENTER);
         this.description_label.set_wrap (true);
         this.description_label.set_justify (Gtk.Justification.CENTER);
-        this.description_label.add_css_class ("nm-qr-share-description");
+        this.description_label.add_css_class (MainWindowCssClasses.QR_SHARE_DESCRIPTION);
         content_box.append (this.description_label);
 
         this.append (content_box);
