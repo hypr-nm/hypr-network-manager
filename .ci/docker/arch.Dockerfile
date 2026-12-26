@@ -9,7 +9,7 @@ ENV PREFIX=/usr/local \
 
 RUN pacman -Sy --noconfirm archlinux-keyring && \
     pacman -Syu --noconfirm \
-      base-devel git ca-certificates-utils ca-certificates-mozilla meson cmake ninja vala pkgconf python \
+      base-devel git ca-certificates-utils ca-certificates-mozilla meson cmake ninja vala gettext pkgconf python \
               wayland wayland-protocols gtk4 gobject-introspection gtk-doc \
             json-glib libsecret networkmanager libnl util-linux && \
           pacman -U --noconfirm \

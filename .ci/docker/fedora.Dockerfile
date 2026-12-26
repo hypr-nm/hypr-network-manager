@@ -8,7 +8,7 @@ ENV PREFIX=/usr/local \
 
 RUN dnf -y update && \
     dnf -y install \
-      meson ninja-build cmake vala pkgconf-pkg-config python3 \
+      gcc gettext meson ninja-build cmake vala pkgconf-pkg-config python3 \
       wayland-devel wayland-protocols-devel \
       gtk4-devel gobject-introspection-devel gtk-doc \
       json-glib-devel libsecret-devel NetworkManager-libnm-devel libnl3-devel \

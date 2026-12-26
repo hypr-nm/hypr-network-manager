@@ -6,7 +6,7 @@ ENV PREFIX=/usr/local \
     LD_LIBRARY_PATH=/usr/local/lib/x86_64-linux-gnu:/usr/local/lib
 
 RUN apt-get update && apt-get install -y \
-    meson cmake ninja-build valac pkg-config python3 \
+    gcc gettext meson cmake ninja-build valac pkg-config python3 \
     libwayland-dev wayland-protocols \
     libgtk-4-dev gobject-introspection libgirepository1.0-dev gtk-doc-tools \
     libjson-glib-dev libsecret-1-dev network-manager libnm-dev libnl-3-dev libnl-genl-3-dev \
