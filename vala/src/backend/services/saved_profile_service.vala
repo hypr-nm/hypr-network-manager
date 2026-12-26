@@ -443,29 +443,6 @@ public class SavedProfileService : GLib.Object {
         return true;
     }
 
-    public async bool connect_saved (WifiNetwork network, Cancellable? cancellable = null) throws Error {
-        var client = nm_client;
-        var conn = client.get_connection_by_uuid (network.saved_connection_uuid);
-        if (conn == null) {
-            log_warn ("saved-profile-service", "Connection not found for UUID: " + network.saved_connection_uuid);
-            throw new IOError.NOT_FOUND ("Connection not found");
-        }
-
-        var dev = client.get_device_by_path (network.device_path);
-        if (dev == null) {
-            log_warn ("saved-profile-service", "Device not found for path: " + network.device_path);
-            throw new IOError.NOT_FOUND ("Device not found");
-        }
-
-        bool multi_connect_changed = enable_manual_multi_connect_for_parallel_activation (conn, dev);
-        if (multi_connect_changed && conn is NM.RemoteConnection) {
-            yield ((NM.RemoteConnection) conn).commit_changes_async (true, cancellable);
-        }
-
-        string? specific_object = NmWifiUtils.resolve_specific_object (dev, network.ap_path);
-        yield client.activate_connection_async (conn, dev, specific_object, cancellable);
-        return true;
-    }
 
     private void apply_connection_autoconnect (
         NM.Connection conn,
@@ -670,14 +647,6 @@ public class SavedProfileService : GLib.Object {
         return true;
     }
 
-    public async bool connect_with_password (
-        WifiNetwork network,
-        string password,
-        bool autoconnect = true,
-        Cancellable? cancellable = null
-    ) throws Error {
-        return yield connect (network, password, autoconnect, cancellable);
-    }
 
     public async bool connect_hidden_network (
         string ssid,

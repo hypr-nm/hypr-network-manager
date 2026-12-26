@@ -109,7 +109,14 @@ int main (string[] args) {
             try {
                 status_json = nm.get_status_json_dbus.end (res);
             } catch (Error e) {
-                status_json = "{\"error\": \"" + e.message + "\"}";
+                var builder = new Json.Builder ();
+                builder.begin_object ();
+                builder.set_member_name ("error");
+                builder.add_string_value (e.message);
+                builder.end_object ();
+                var generator = new Json.Generator ();
+                generator.set_root (builder.get_root ());
+                status_json = generator.to_data (null);
             }
             loop.quit ();
         });

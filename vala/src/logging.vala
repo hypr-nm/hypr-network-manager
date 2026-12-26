@@ -46,6 +46,8 @@ private class LoggingState : Object {
     public static bool writer_uses_journald = false;
     public static bool file_logging_checked = false;
     public static string? active_log_file_path = null;
+    public static FileOutputStream? active_log_stream = null;
+    public static Mutex log_file_mutex = Mutex ();
     public static AppLogLevel current_log_level = AppLogLevel.INFO;
 }
 
@@ -160,18 +162,31 @@ private FileOutputStream open_log_file_stream (string path) throws Error {
     return file.create (FileCreateFlags.PRIVATE);
 }
 
+private void close_active_log_stream () {
+    if (LoggingState.active_log_stream != null) {
+        try {
+            LoggingState.active_log_stream.close ();
+        } catch (Error e) {
+            // Ignore close errors while resetting logging target
+        }
+        LoggingState.active_log_stream = null;
+    }
+}
+
 private bool activate_log_file_target (string path) {
     try {
-        var stream = open_log_file_stream (path);
-        stream.close ();
+        close_active_log_stream ();
+        LoggingState.active_log_stream = open_log_file_stream (path);
         LoggingState.active_log_file_path = path;
         return true;
     } catch (Error e) {
+        LoggingState.active_log_stream = null;
         return false;
     }
 }
 
 private void reset_log_file_target () {
+    close_active_log_stream ();
     LoggingState.file_logging_checked = false;
     LoggingState.active_log_file_path = null;
 }
@@ -186,13 +201,14 @@ private void ensure_log_file_target () {
     activate_log_file_target (get_log_file_path ());
 }
 
-private bool append_formatted_log_line_to_path (string path, string formatted_line) {
+private bool write_line_to_active_stream (string formatted_line) {
+    if (LoggingState.active_log_stream == null) {
+        return false;
+    }
     try {
-        var stream = open_log_file_stream (path);
         size_t bytes_written = 0;
-        stream.write_all ((uint8[]) formatted_line.data, out bytes_written);
-        stream.flush ();
-        stream.close ();
+        LoggingState.active_log_stream.write_all ((uint8[]) formatted_line.data, out bytes_written);
+        LoggingState.active_log_stream.flush ();
         return true;
     } catch (Error e) {
         return false;
@@ -200,23 +216,28 @@ private bool append_formatted_log_line_to_path (string path, string formatted_li
 }
 
 private bool append_formatted_log_line (string formatted_line) {
-    ensure_log_file_target ();
+    LoggingState.log_file_mutex.lock ();
+    try {
+        ensure_log_file_target ();
 
-    if (LoggingState.active_log_file_path == null) {
-        return false;
+        if (LoggingState.active_log_file_path == null) {
+            return false;
+        }
+
+        if (write_line_to_active_stream (formatted_line)) {
+            return true;
+        }
+
+        reset_log_file_target ();
+        ensure_log_file_target ();
+        if (LoggingState.active_log_file_path == null) {
+            return false;
+        }
+
+        return write_line_to_active_stream (formatted_line);
+    } finally {
+        LoggingState.log_file_mutex.unlock ();
     }
-
-    if (append_formatted_log_line_to_path (LoggingState.active_log_file_path, formatted_line)) {
-        return true;
-    }
-
-    reset_log_file_target ();
-    ensure_log_file_target ();
-    if (LoggingState.active_log_file_path == null) {
-        return false;
-    }
-
-    return append_formatted_log_line_to_path (LoggingState.active_log_file_path, formatted_line);
 }
 
 private GLib.LogWriterOutput app_log_writer (

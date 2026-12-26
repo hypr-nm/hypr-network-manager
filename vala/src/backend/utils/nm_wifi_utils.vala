@@ -91,46 +91,6 @@ namespace NmWifiUtils {
         return fallback;
     }
 
-    public WifiNetwork? build_saved_network (
-        NM.Connection conn,
-        string wifi_device_path,
-        string active_uuid
-    ) {
-        var s_wireless = conn.get_setting_wireless ();
-        if (s_wireless == null) {
-            return null;
-        }
-
-        string uuid = conn.get_uuid ().strip ();
-        if (uuid == "") {
-            return null;
-        }
-
-        string ssid = resolve_saved_ssid (conn, s_wireless);
-        bool is_secured = conn.get_setting_wireless_security () != null;
-
-        return new WifiNetwork () {
-            ssid = ssid,
-            saved_connection_uuid = uuid,
-            signal = 0,
-            connected = active_uuid != "" && active_uuid == uuid,
-            is_hidden = s_wireless.hidden,
-            saved = true,
-            autoconnect = resolve_autoconnect (conn),
-            device_path = wifi_device_path,
-            ap_path = "saved:" + uuid,
-            bssid = "",
-            frequency_mhz = 0,
-            max_bitrate_kbps = 0,
-            mode = WifiNetworkMode.UNKNOWN,
-            security = new WifiSecurityCapabilities () {
-                is_secured = is_secured,
-                is_enterprise = false,
-                supports_psk = false,
-                supports_sae = false
-            }
-        };
-    }
 
     public WifiSavedProfile? build_saved_profile (NM.Connection conn) {
         var s_wireless = conn.get_setting_wireless ();

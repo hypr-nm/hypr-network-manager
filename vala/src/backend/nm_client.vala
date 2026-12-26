@@ -53,6 +53,8 @@ public class NetworkManagerClient : GLib.Object,
     private bool hotspot_initialized = false;
     private bool nm_signals_active = false;
     private GLib.List<NmSignalSubscription> nm_signal_subscriptions;
+    private HashTable<NM.Device, GenericArray<ulong>> device_signal_handlers =
+        new HashTable<NM.Device, GenericArray<ulong>> (direct_hash, direct_equal);
 
     public NetworkManagerClient () throws Error {
         try {
@@ -84,34 +86,6 @@ public class NetworkManagerClient : GLib.Object,
         network_events_changed ();
     }
 
-    private NM.Connection? find_saved_ethernet_profile_for_iface (string iface_name) {
-        NM.Connection? generic_candidate = null;
-
-        foreach (var conn in nm_client.get_connections ()) {
-            if (conn.get_setting_wired () == null) {
-                continue;
-            }
-
-            var s_conn = conn.get_setting_connection ();
-            if (s_conn == null) {
-                continue;
-            }
-
-            string bound_iface = s_conn.interface_name != null ? s_conn.interface_name.strip () : "";
-            if (bound_iface == iface_name) {
-                return conn;
-            }
-
-            if (bound_iface == "") {
-                if (generic_candidate == null) {
-                    generic_candidate = conn;
-                }
-            }
-        }
-
-        return generic_candidate;
-    }
-
     public bool has_ethernet_profile_for_device (NetworkDevice device) {
         return ethernet_client.has_profile (device);
     }
@@ -122,6 +96,40 @@ public class NetworkManagerClient : GLib.Object,
 
     private void track_subscription (GLib.Object instance, ulong handler_id) {
         nm_signal_subscriptions.append (new NmSignalSubscription (instance, handler_id));
+    }
+
+    private void subscribe_device_signals (NM.Device dev) {
+        if (device_signal_handlers.contains (dev)) {
+            return;
+        }
+        var handlers = new GenericArray<ulong> ();
+        handlers.add (dev.state_changed.connect ((new_state, old_state, reason) => {
+            emit_nm_change_event ("DeviceStateChanged (" + dev.get_iface () + ")");
+        }));
+        if (dev is NM.DeviceWifi) {
+            var wifi_dev = (NM.DeviceWifi) dev;
+            handlers.add (wifi_dev.access_point_added.connect ((ap) => {
+                emit_nm_change_event ("AccessPointAdded (" + dev.get_iface () + ")");
+            }));
+            handlers.add (wifi_dev.access_point_removed.connect ((ap) => {
+                emit_nm_change_event ("AccessPointRemoved (" + dev.get_iface () + ")");
+            }));
+        }
+        device_signal_handlers.insert (dev, handlers);
+    }
+
+    private void unsubscribe_device_signals (NM.Device dev) {
+        var handlers = device_signal_handlers.lookup (dev);
+        if (handlers == null) {
+            return;
+        }
+        for (uint i = 0; i < handlers.length; i++) {
+            ulong id = handlers[i];
+            if (id != 0) {
+                SignalHandler.disconnect (dev, id);
+            }
+        }
+        device_signal_handlers.remove (dev);
     }
 
     public async bool subscribe_network_events_dbus (Cancellable? cancellable = null) throws Error {
@@ -136,21 +144,11 @@ public class NetworkManagerClient : GLib.Object,
         // finalizer.
         track_subscription (nm_client, nm_client.device_added.connect ((dev) => {
             emit_nm_change_event ("DeviceAdded (" + dev.get_iface () + ")");
-            track_subscription (dev, dev.state_changed.connect ((new_state, old_state, reason) => {
-                emit_nm_change_event ("DeviceStateChanged (" + dev.get_iface () + ")");
-            }));
-            if (dev is NM.DeviceWifi) {
-                var wifi_dev = (NM.DeviceWifi) dev;
-                track_subscription (wifi_dev, wifi_dev.access_point_added.connect ((ap) => {
-                    emit_nm_change_event ("AccessPointAdded (" + dev.get_iface () + ")");
-                }));
-                track_subscription (wifi_dev, wifi_dev.access_point_removed.connect ((ap) => {
-                    emit_nm_change_event ("AccessPointRemoved (" + dev.get_iface () + ")");
-                }));
-            }
+            subscribe_device_signals (dev);
         }));
 
         track_subscription (nm_client, nm_client.device_removed.connect ((dev) => {
+            unsubscribe_device_signals (dev);
             emit_nm_change_event ("DeviceRemoved (" + dev.get_iface () + ")");
         }));
 
@@ -179,18 +177,7 @@ public class NetworkManagerClient : GLib.Object,
         }));
 
         foreach (var dev in nm_client.get_devices ()) {
-            track_subscription (dev, dev.state_changed.connect ((new_state, old_state, reason) => {
-                emit_nm_change_event ("DeviceStateChanged (" + dev.get_iface () + ")");
-            }));
-            if (dev is NM.DeviceWifi) {
-                var wifi_dev = (NM.DeviceWifi) dev;
-                track_subscription (wifi_dev, wifi_dev.access_point_added.connect ((ap) => {
-                    emit_nm_change_event ("AccessPointAdded (" + dev.get_iface () + ")");
-                }));
-                track_subscription (wifi_dev, wifi_dev.access_point_removed.connect ((ap) => {
-                    emit_nm_change_event ("AccessPointRemoved (" + dev.get_iface () + ")");
-                }));
-            }
+            subscribe_device_signals (dev);
         }
 
         nm_signals_active = true;
@@ -215,6 +202,19 @@ public class NetworkManagerClient : GLib.Object,
         }
         nm_signal_subscriptions = null;
 
+        var iter = HashTableIter<NM.Device, GenericArray<ulong>> (device_signal_handlers);
+        unowned NM.Device dev;
+        unowned GenericArray<ulong> handlers;
+        while (iter.next (out dev, out handlers)) {
+            for (uint i = 0; i < handlers.length; i++) {
+                ulong id = handlers[i];
+                if (id != 0) {
+                    SignalHandler.disconnect (dev, id);
+                }
+            }
+        }
+        device_signal_handlers.remove_all ();
+
         log_info ("nm-client", "nm_events_subscribe: disabled");
     }
 
@@ -224,7 +224,7 @@ public class NetworkManagerClient : GLib.Object,
         foreach (var dev in devices) {
             var d = HyprNetworkManager.Backend.Mappers.DeviceMapper.map_device (dev);
             if (d.is_ethernet && d.connection == "") {
-                var saved_profile = find_saved_ethernet_profile_for_iface (d.name);
+                var saved_profile = ethernet_client.resolve_connection (d);
                 if (saved_profile != null) {
                     d.connection = saved_profile.get_id ();
                     d.connection_uuid = saved_profile.get_uuid ();
@@ -364,10 +364,6 @@ public class NetworkManagerClient : GLib.Object,
         return enabled_after_toggle;
     }
 
-    public async bool connect_saved_wifi (WifiNetwork network, Cancellable? cancellable = null) throws Error {
-        return yield saved_profiles.connect_saved (network, cancellable);
-    }
-
     public async bool connect_wifi (
         WifiNetwork network,
         string? password,
@@ -375,15 +371,6 @@ public class NetworkManagerClient : GLib.Object,
         Cancellable? cancellable = null
     ) throws Error {
         return yield saved_profiles.connect (network, password, autoconnect, cancellable);
-    }
-
-    public async bool connect_wifi_with_password (
-        WifiNetwork network,
-        string password,
-        bool autoconnect = true,
-        Cancellable? cancellable = null
-    ) throws Error {
-        return yield saved_profiles.connect_with_password (network, password, autoconnect, cancellable);
     }
 
     public async bool connect_hidden_wifi (
@@ -522,26 +509,12 @@ public class NetworkManagerClient : GLib.Object,
         int result = -1;
         int supports_2ghz = 0;
         int supports_5ghz = 0;
-        SourceFunc resume = get_wifi_band_support_async.callback;
-        MainContext caller_context = MainContext.ref_thread_default ();
-
-        new Thread<void*> ("nl80211-band-query", () => {
-            try {
-                result = Nl80211.band_support_by_iface (
-                    resolved_iface,
-                    out supports_2ghz,
-                    out supports_5ghz);
-            } finally {
-                caller_context.invoke ((owned) resume);
-            }
-            return null;
-        });
-
-        yield;
-
-        if (cancellable != null && cancellable.is_cancelled ()) {
-            throw new IOError.CANCELLED ("Wi-Fi band query was cancelled");
-        }
+        yield Nl80211ApMonitor.run_in_worker (() => {
+            result = Nl80211.band_support_by_iface (
+                resolved_iface,
+                out supports_2ghz,
+                out supports_5ghz);
+        }, cancellable);
 
         if (result == 0) {
             log_debug ("nm-client",
