@@ -110,22 +110,22 @@ INSTALL_SCOPE=user bash <(curl -sSfL https://raw.githubusercontent.com/hypr-nm/h
 
 #### Build
 
-* `meson`, `ninja`, `vala`, `gcc` (or compatible C compiler), `gettext`, `pkg-config`
+* `meson`, `ninja`, `vala`, `gcc`, `gettext`, `pkg-config`
 * `gtk4` (>= 4.12), `gtk4-layer-shell`, `json-glib`, `libsecret`, `libnm` (>= 1.16)
 * `libnl-3` and `libnl-genl-3`
 
 #### Runtime
 
 * `gtk4`, `gtk4-layer-shell`, `json-glib`, `libsecret`, `networkmanager`, `libnl-3`, `libnl-genl-3`
-* `polkit` (authorizes `hypr-hotspot-helper` passwordlessly for `wheel`/`sudo` users on system installs)
+* `polkit` (allows passwordless hotspot operations for `wheel`/`sudo` users on system installs)
 
 #### Optional Runtime (Wi-Fi Hotspot Internet Sharing)
 
-To enable internet sharing via `hypr-hotspot-helper` and the vendored `hypr-create-ap` script, the following are required:
+To share an internet connection over a Wi-Fi hotspot, install:
 
 * `hostapd`, `dnsmasq`, `iptables`, `iproute2`, `iw`, `util-linux`
 
-If these optional tools are not present, hotspot functionality falls back to NetworkManager's built-in hotspot manager. On systems running `firewalld`, the hotspot AP interface or subnet must allow DHCP (`67/udp`), DNS (`5353/udp`, `5353/tcp`), and forwarding in `firewalld` for clients to reach the internet.
+Without these, hotspots fall back to NetworkManager's built-in hotspot mode.
 
 The install script auto-installs dependencies when supported package managers are available.
 
@@ -879,9 +879,10 @@ For run/build convenience during development:
 
 ## Security
 
-* Network configuration and management is performed through NetworkManager over D-Bus
-* Information related with Hotspot are read directly from the kernel through `nl80211`.
+* Network configuration and management is performed through NetworkManager over D-Bus.
+* Hotspot band and channel capabilities are read directly from the kernel through `nl80211`.
 * Hotspot passwords are stored in Secret Service when available.
+* Privileged hotspot internet sharing runs through a restricted polkit-authorized helper (`hypr-hotspot-helper`) that validates arguments before invoking `hypr-create-ap`. System installs allow passwordless execution for `wheel`/`sudo` users and prompt for authentication otherwise.
 
 ---
 
@@ -901,7 +902,8 @@ LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libgtk4-layer-shell.so hypr-network-manager
 
 * Check logs for D-Bus connection errors:
   `~/.local/state/hypr-network-manager/hypr-network-manager.log`
-* Make sure NetworkManager service is running
+* Make sure NetworkManager service is running.
+* If hotspot clients connect without internet on a system using `firewalld`, make sure the hotspot interface or subnet allows DHCP (`67/udp`), DNS (`5353/udp`, `5353/tcp`), and forwarding.
 
 ---
 
