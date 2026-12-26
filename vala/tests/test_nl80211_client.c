@@ -22,6 +22,7 @@
 #include <netlink/attr.h>
 #include <netlink/genl/genl.h>
 #include <netlink/msg.h>
+#include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -403,6 +404,39 @@ test_station_message_parsing (void)
     nlmsg_free (message);
 }
 
+static void
+test_malformed_nested_wiphy_bands_rejected (void)
+{
+    struct nl_msg *message = new_nl80211_message (NL80211_CMD_NEW_WIPHY);
+    int supports_2ghz = 0;
+    int supports_5ghz = 0;
+    uint32_t freq = 0;
+    uint32_t channel = 0;
+    uint32_t rank = UINT32_MAX;
+
+    /* Put a truncated 2-byte non-nested attribute under NL80211_ATTR_WIPHY_BANDS. */
+    assert (nla_put_u16 (message, NL80211_ATTR_WIPHY_BANDS, 1234U) == 0);
+
+    errno = 0;
+    assert (nm_nl80211_parse_band_support_message (
+                message,
+                &supports_2ghz,
+                &supports_5ghz) == -1);
+    assert (errno == EBADMSG);
+
+    errno = 0;
+    assert (nm_nl80211_parse_ap_channel_message (
+                message,
+                NM_NL80211_BAND_2GHZ,
+                0U,
+                &freq,
+                &channel,
+                &rank) == -1);
+    assert (errno == EBADMSG);
+
+    nlmsg_free (message);
+}
+
 int
 main (void)
 {
@@ -414,5 +448,6 @@ main (void)
     test_interface_message_parsing ();
     test_station_message_parsing ();
     test_query_argument_contract ();
+    test_malformed_nested_wiphy_bands_rejected ();
     return 0;
 }

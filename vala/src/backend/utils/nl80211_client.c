@@ -158,6 +158,12 @@ nm_nl80211_parse_band_support_message (struct nl_msg *message,
                                        int *supports_2ghz,
                                        int *supports_5ghz)
 {
+    static const struct nla_policy wiphy_policy[NL80211_ATTR_MAX + 1] = {
+        [NL80211_ATTR_WIPHY_BANDS] = { .type = NLA_NESTED },
+    };
+    static const struct nla_policy band_policy[NL80211_BAND_ATTR_MAX + 1] = {
+        [NL80211_BAND_ATTR_FREQS] = { .type = NLA_NESTED },
+    };
     static const struct nla_policy frequency_policy[NL80211_FREQUENCY_ATTR_MAX + 1] = {
         [NL80211_FREQUENCY_ATTR_FREQ] = { .type = NLA_U32 },
         [NL80211_FREQUENCY_ATTR_DISABLED] = { .type = NLA_FLAG },
@@ -181,7 +187,7 @@ nm_nl80211_parse_band_support_message (struct nl_msg *message,
         return -1;
     }
 
-    if (genlmsg_parse (nl_header, 0, top_level, NL80211_ATTR_MAX, NULL) < 0) {
+    if (genlmsg_parse (nl_header, 0, top_level, NL80211_ATTR_MAX, wiphy_policy) < 0) {
         errno = EBADMSG;
         return -1;
     }
@@ -200,7 +206,7 @@ nm_nl80211_parse_band_support_message (struct nl_msg *message,
         if (nla_parse_nested (band_attributes,
                               NL80211_BAND_ATTR_MAX,
                               band,
-                              NULL) < 0) {
+                              band_policy) < 0) {
             errno = EBADMSG;
             return -1;
         }
@@ -231,6 +237,14 @@ nm_nl80211_parse_band_support_message (struct nl_msg *message,
                 supports_2ghz,
                 supports_5ghz);
         }
+        if (frequency_remaining > 0) {
+            errno = EBADMSG;
+            return -1;
+        }
+    }
+    if (band_remaining > 0) {
+        errno = EBADMSG;
+        return -1;
     }
 
     return 0;
@@ -261,6 +275,12 @@ nm_nl80211_parse_ap_channel_message (struct nl_msg *message,
                                      uint32_t *selected_channel,
                                      uint32_t *selection_rank)
 {
+    static const struct nla_policy wiphy_policy[NL80211_ATTR_MAX + 1] = {
+        [NL80211_ATTR_WIPHY_BANDS] = { .type = NLA_NESTED },
+    };
+    static const struct nla_policy band_policy[NL80211_BAND_ATTR_MAX + 1] = {
+        [NL80211_BAND_ATTR_FREQS] = { .type = NLA_NESTED },
+    };
     static const struct nla_policy frequency_policy[NL80211_FREQUENCY_ATTR_MAX + 1] = {
         [NL80211_FREQUENCY_ATTR_FREQ] = { .type = NLA_U32 },
         [NL80211_FREQUENCY_ATTR_DISABLED] = { .type = NLA_FLAG },
@@ -286,7 +306,7 @@ nm_nl80211_parse_ap_channel_message (struct nl_msg *message,
         errno = EBADMSG;
         return -1;
     }
-    if (genlmsg_parse (nl_header, 0, top_level, NL80211_ATTR_MAX, NULL) < 0) {
+    if (genlmsg_parse (nl_header, 0, top_level, NL80211_ATTR_MAX, wiphy_policy) < 0) {
         errno = EBADMSG;
         return -1;
     }
@@ -304,7 +324,7 @@ nm_nl80211_parse_ap_channel_message (struct nl_msg *message,
         if (nla_parse_nested (band_attributes,
                               NL80211_BAND_ATTR_MAX,
                               band,
-                              NULL) < 0) {
+                              band_policy) < 0) {
             errno = EBADMSG;
             return -1;
         }
@@ -351,6 +371,14 @@ nm_nl80211_parse_ap_channel_message (struct nl_msg *message,
                 *selected_channel = channel;
             }
         }
+        if (frequency_remaining > 0) {
+            errno = EBADMSG;
+            return -1;
+        }
+    }
+    if (band_remaining > 0) {
+        errno = EBADMSG;
+        return -1;
     }
 
     return 0;
@@ -642,6 +670,156 @@ configure_receive_timeout (struct nl_sock *socket)
                        sizeof (timeout));
 }
 
+static int
+libnl_error_to_errno (int nl_err)
+{
+    int code = nl_err < 0 ? -nl_err : nl_err;
+    switch (code) {
+    case NLE_NOMEM:
+        return ENOMEM;
+    case NLE_AGAIN:
+        return EAGAIN;
+    case NLE_INVAL:
+        return EINVAL;
+    case NLE_NOACCESS:
+    case NLE_PERM:
+        return EPERM;
+    case NLE_NODEV:
+        return ENODEV;
+    case NLE_OBJ_NOTFOUND:
+        return ENOENT;
+    case NLE_OPNOTSUPP:
+        return EOPNOTSUPP;
+    case NLE_MSGSIZE:
+    case NLE_MSG_TRUNC:
+        return EMSGSIZE;
+    case NLE_BAD_SOCK:
+        return EBADF;
+    case NLE_BUSY:
+        return EBUSY;
+    default:
+        return EIO;
+    }
+}
+
+static int
+run_nl80211_query (uint8_t cmd,
+                   int flags,
+                   uint32_t ifindex,
+                   nl_recvmsg_msg_cb_t valid_cb,
+                   void *cb_state,
+                   struct nm_nl80211_receive_state *receive)
+{
+    struct nl_sock *socket = NULL;
+    struct nl_cb *callbacks = NULL;
+    struct nl_msg *request = NULL;
+    int family_id;
+    int err = 0;
+    int result = -1;
+
+    socket = nl_socket_alloc ();
+    callbacks = nl_cb_alloc (NL_CB_DEFAULT);
+    request = nlmsg_alloc ();
+    if (socket == NULL || callbacks == NULL || request == NULL) {
+        err = ENOMEM;
+        goto cleanup;
+    }
+
+    if (genl_connect (socket) < 0 ||
+        nl_socket_set_buffer_size (socket,
+                                   NM_NL80211_SOCKET_BUFFER_SIZE,
+                                   NM_NL80211_SOCKET_BUFFER_SIZE) < 0 ||
+        configure_receive_timeout (socket) < 0) {
+        err = errno != 0 ? errno : EIO;
+        goto cleanup;
+    }
+
+    family_id = genl_ctrl_resolve (socket, "nl80211");
+    if (family_id < 0) {
+        err = libnl_error_to_errno (family_id);
+        goto cleanup;
+    }
+
+    if (genlmsg_put (request,
+                     NL_AUTO_PORT,
+                     NL_AUTO_SEQ,
+                     family_id,
+                     0,
+                     flags,
+                     cmd,
+                     0) == NULL) {
+        err = ENOMEM;
+        goto cleanup;
+    }
+    if (ifindex != 0U &&
+        nla_put_u32 (request, NL80211_ATTR_IFINDEX, ifindex) < 0) {
+        err = ENOMEM;
+        goto cleanup;
+    }
+
+    if (nl_cb_set (callbacks,
+                   NL_CB_VALID,
+                   NL_CB_CUSTOM,
+                   valid_cb,
+                   cb_state) < 0 ||
+        nl_cb_set (callbacks,
+                   NL_CB_ACK,
+                   NL_CB_CUSTOM,
+                   acknowledgement_callback,
+                   receive) < 0 ||
+        nl_cb_set (callbacks,
+                   NL_CB_FINISH,
+                   NL_CB_CUSTOM,
+                   finish_callback,
+                   receive) < 0 ||
+        nl_cb_err (callbacks,
+                   NL_CB_CUSTOM,
+                   error_callback,
+                   receive) < 0) {
+        err = EIO;
+        goto cleanup;
+    }
+
+    int send_res = nl_send_auto_complete (socket, request);
+    if (send_res < 0) {
+        err = libnl_error_to_errno (send_res);
+        goto cleanup;
+    }
+
+    while (receive->pending != 0) {
+        int receive_result = nl_recvmsgs (socket, callbacks);
+
+        if (receive_result < 0) {
+            if (receive->error == 0) {
+                err = libnl_error_to_errno (receive_result);
+                receive->error = -err;
+            }
+            break;
+        }
+    }
+
+    if (receive->error == 0) {
+        result = 0;
+    } else if (err == 0) {
+        err = receive->error < 0 ? -receive->error : receive->error;
+    }
+
+cleanup:
+    if (request != NULL) {
+        nlmsg_free (request);
+    }
+    if (callbacks != NULL) {
+        nl_cb_put (callbacks);
+    }
+    if (socket != NULL) {
+        nl_socket_free (socket);
+    }
+    if (result != 0) {
+        errno = err != 0 ? err : EIO;
+    }
+    return result;
+}
+
 int
 nm_nl80211_band_support_by_iface (const char *ifname,
                                   int *supports_2ghz,
@@ -656,12 +834,7 @@ nm_nl80211_band_support_by_iface (const char *ifname,
         .supports_2ghz = 0,
         .supports_5ghz = 0,
     };
-    struct nl_sock *socket = NULL;
-    struct nl_cb *callbacks = NULL;
-    struct nl_msg *request = NULL;
     unsigned int interface_index;
-    int family_id;
-    int result = -1;
 
     if (supports_2ghz == NULL || supports_5ghz == NULL) {
         errno = EINVAL;
@@ -681,93 +854,23 @@ nm_nl80211_band_support_by_iface (const char *ifname,
         return -1;
     }
 
-    socket = nl_socket_alloc ();
-    callbacks = nl_cb_alloc (NL_CB_DEFAULT);
-    request = nlmsg_alloc ();
-    if (socket == NULL || callbacks == NULL || request == NULL) {
-        errno = ENOMEM;
-        goto cleanup;
+    if (run_nl80211_query (NL80211_CMD_GET_WIPHY,
+                           NLM_F_REQUEST | NLM_F_ACK,
+                           (uint32_t) interface_index,
+                           valid_message_callback,
+                           &state,
+                           &state.receive) != 0) {
+        return -1;
     }
 
-    if (genl_connect (socket) < 0 ||
-        nl_socket_set_buffer_size (socket,
-                                   NM_NL80211_SOCKET_BUFFER_SIZE,
-                                   NM_NL80211_SOCKET_BUFFER_SIZE) < 0 ||
-        configure_receive_timeout (socket) < 0) {
-        goto cleanup;
+    if (state.saw_bands == 0) {
+        errno = ENODATA;
+        return -1;
     }
 
-    family_id = genl_ctrl_resolve (socket, "nl80211");
-    if (family_id < 0) {
-        goto cleanup;
-    }
-
-    if (genlmsg_put (request,
-                     NL_AUTO_PORT,
-                     NL_AUTO_SEQ,
-                     family_id,
-                     0,
-                     NLM_F_REQUEST | NLM_F_ACK,
-                     NL80211_CMD_GET_WIPHY,
-                     0) == NULL ||
-        nla_put_u32 (request,
-                     NL80211_ATTR_IFINDEX,
-                     (uint32_t) interface_index) < 0) {
-        goto cleanup;
-    }
-
-    if (nl_cb_set (callbacks,
-                   NL_CB_VALID,
-                   NL_CB_CUSTOM,
-                   valid_message_callback,
-                   &state) < 0 ||
-        nl_cb_set (callbacks,
-                   NL_CB_ACK,
-                   NL_CB_CUSTOM,
-                   acknowledgement_callback,
-                   &state.receive) < 0 ||
-        nl_cb_set (callbacks,
-                   NL_CB_FINISH,
-                   NL_CB_CUSTOM,
-                   finish_callback,
-                   &state.receive) < 0 ||
-        nl_cb_err (callbacks,
-                   NL_CB_CUSTOM,
-                   error_callback,
-                   &state.receive) < 0) {
-        goto cleanup;
-    }
-
-    if (nl_send_auto_complete (socket, request) < 0) {
-        goto cleanup;
-    }
-
-    while (state.receive.pending != 0) {
-        int receive_result = nl_recvmsgs (socket, callbacks);
-
-        if (receive_result < 0) {
-            state.receive.error = receive_result;
-            break;
-        }
-    }
-
-    if (state.receive.error == 0 && state.saw_bands != 0) {
-        *supports_2ghz = state.supports_2ghz != 0;
-        *supports_5ghz = state.supports_5ghz != 0;
-        result = 0;
-    }
-
-cleanup:
-    if (request != NULL) {
-        nlmsg_free (request);
-    }
-    if (callbacks != NULL) {
-        nl_cb_put (callbacks);
-    }
-    if (socket != NULL) {
-        nl_socket_free (socket);
-    }
-    return result;
+    *supports_2ghz = state.supports_2ghz != 0;
+    *supports_5ghz = state.supports_5ghz != 0;
+    return 0;
 }
 
 int
@@ -789,12 +892,7 @@ nm_nl80211_ap_channel_by_iface (const char *ifname,
         .selected_channel = 0U,
         .selection_rank = UINT32_MAX,
     };
-    struct nl_sock *socket = NULL;
-    struct nl_cb *callbacks = NULL;
-    struct nl_msg *request = NULL;
     unsigned int interface_index;
-    int family_id;
-    int result = -1;
 
     if (selected_frequency_mhz == NULL || selected_channel == NULL ||
         (requested_band != NM_NL80211_BAND_2GHZ &&
@@ -814,89 +912,23 @@ nm_nl80211_ap_channel_by_iface (const char *ifname,
         return -1;
     }
 
-    socket = nl_socket_alloc ();
-    callbacks = nl_cb_alloc (NL_CB_DEFAULT);
-    request = nlmsg_alloc ();
-    if (socket == NULL || callbacks == NULL || request == NULL) {
-        errno = ENOMEM;
-        goto cleanup;
+    if (run_nl80211_query (NL80211_CMD_GET_WIPHY,
+                           NLM_F_REQUEST | NLM_F_ACK,
+                           (uint32_t) interface_index,
+                           channel_message_callback,
+                           &state,
+                           &state.receive) != 0) {
+        return -1;
     }
-    if (genl_connect (socket) < 0 ||
-        nl_socket_set_buffer_size (socket,
-                                   NM_NL80211_SOCKET_BUFFER_SIZE,
-                                   NM_NL80211_SOCKET_BUFFER_SIZE) < 0 ||
-        configure_receive_timeout (socket) < 0) {
-        goto cleanup;
-    }
-    family_id = genl_ctrl_resolve (socket, "nl80211");
-    if (family_id < 0) {
-        goto cleanup;
-    }
-    if (genlmsg_put (request,
-                     NL_AUTO_PORT,
-                     NL_AUTO_SEQ,
-                     family_id,
-                     0,
-                     NLM_F_REQUEST | NLM_F_ACK,
-                     NL80211_CMD_GET_WIPHY,
-                     0) == NULL ||
-        nla_put_u32 (request,
-                     NL80211_ATTR_IFINDEX,
-                     (uint32_t) interface_index) < 0) {
-        goto cleanup;
-    }
-    if (nl_cb_set (callbacks,
-                   NL_CB_VALID,
-                   NL_CB_CUSTOM,
-                   channel_message_callback,
-                   &state) < 0 ||
-        nl_cb_set (callbacks,
-                   NL_CB_ACK,
-                   NL_CB_CUSTOM,
-                   acknowledgement_callback,
-                   &state.receive) < 0 ||
-        nl_cb_set (callbacks,
-                   NL_CB_FINISH,
-                   NL_CB_CUSTOM,
-                   finish_callback,
-                   &state.receive) < 0 ||
-        nl_cb_err (callbacks,
-                   NL_CB_CUSTOM,
-                   error_callback,
-                   &state.receive) < 0) {
-        goto cleanup;
-    }
-    if (nl_send_auto_complete (socket, request) < 0) {
-        goto cleanup;
-    }
-    while (state.receive.pending != 0) {
-        int receive_result = nl_recvmsgs (socket, callbacks);
 
-        if (receive_result < 0) {
-            state.receive.error = receive_result;
-            break;
-        }
-    }
-    if (state.receive.error == 0 && state.saw_bands != 0 &&
-        state.selected_channel != 0U) {
-        *selected_frequency_mhz = state.selected_frequency_mhz;
-        *selected_channel = state.selected_channel;
-        result = 0;
-    } else if (state.receive.error == 0) {
+    if (state.saw_bands == 0 || state.selected_channel == 0U) {
         errno = ENODATA;
+        return -1;
     }
 
-cleanup:
-    if (request != NULL) {
-        nlmsg_free (request);
-    }
-    if (callbacks != NULL) {
-        nl_cb_put (callbacks);
-    }
-    if (socket != NULL) {
-        nl_socket_free (socket);
-    }
-    return result;
+    *selected_frequency_mhz = state.selected_frequency_mhz;
+    *selected_channel = state.selected_channel;
+    return 0;
 }
 
 static int
@@ -912,11 +944,6 @@ query_interface_records (struct nm_nl80211_interface_record **records,
         .length = 0U,
         .capacity = 0U,
     };
-    struct nl_sock *socket = NULL;
-    struct nl_cb *callbacks = NULL;
-    struct nl_msg *request = NULL;
-    int family_id;
-    int result = -1;
 
     if (records == NULL || record_count == NULL) {
         errno = EINVAL;
@@ -926,92 +953,19 @@ query_interface_records (struct nm_nl80211_interface_record **records,
     *records = NULL;
     *record_count = 0U;
 
-    socket = nl_socket_alloc ();
-    callbacks = nl_cb_alloc (NL_CB_DEFAULT);
-    request = nlmsg_alloc ();
-    if (socket == NULL || callbacks == NULL || request == NULL) {
-        errno = ENOMEM;
-        goto cleanup;
+    if (run_nl80211_query (NL80211_CMD_GET_INTERFACE,
+                           NLM_F_REQUEST | NLM_F_DUMP,
+                           0U,
+                           interface_message_callback,
+                           &state,
+                           &state.receive) != 0) {
+        free (state.records);
+        return -1;
     }
 
-    if (genl_connect (socket) < 0 ||
-        nl_socket_set_buffer_size (socket,
-                                   NM_NL80211_SOCKET_BUFFER_SIZE,
-                                   NM_NL80211_SOCKET_BUFFER_SIZE) < 0 ||
-        configure_receive_timeout (socket) < 0) {
-        goto cleanup;
-    }
-
-    family_id = genl_ctrl_resolve (socket, "nl80211");
-    if (family_id < 0) {
-        goto cleanup;
-    }
-
-    if (genlmsg_put (request,
-                     NL_AUTO_PORT,
-                     NL_AUTO_SEQ,
-                     family_id,
-                     0,
-                     NLM_F_REQUEST | NLM_F_DUMP,
-                     NL80211_CMD_GET_INTERFACE,
-                     0) == NULL) {
-        goto cleanup;
-    }
-
-    if (nl_cb_set (callbacks,
-                   NL_CB_VALID,
-                   NL_CB_CUSTOM,
-                   interface_message_callback,
-                   &state) < 0 ||
-        nl_cb_set (callbacks,
-                   NL_CB_ACK,
-                   NL_CB_CUSTOM,
-                   acknowledgement_callback,
-                   &state.receive) < 0 ||
-        nl_cb_set (callbacks,
-                   NL_CB_FINISH,
-                   NL_CB_CUSTOM,
-                   finish_callback,
-                   &state.receive) < 0 ||
-        nl_cb_err (callbacks,
-                   NL_CB_CUSTOM,
-                   error_callback,
-                   &state.receive) < 0) {
-        goto cleanup;
-    }
-
-    if (nl_send_auto_complete (socket, request) < 0) {
-        goto cleanup;
-    }
-
-    while (state.receive.pending != 0) {
-        int receive_result = nl_recvmsgs (socket, callbacks);
-
-        if (receive_result < 0) {
-            state.receive.error = receive_result;
-            break;
-        }
-    }
-
-    if (state.receive.error == 0) {
-        *records = state.records;
-        *record_count = state.length;
-        state.records = NULL;
-        result = 0;
-    }
-
-cleanup:
-    free (state.records);
-    if (request != NULL) {
-        nlmsg_free (request);
-    }
-    if (callbacks != NULL) {
-        nl_cb_put (callbacks);
-    }
-    if (socket != NULL) {
-        nl_socket_free (socket);
-    }
-    return result;
+    *records = state.records;
+    *record_count = state.length;
+    return 0;
 }
 
 static int
@@ -1024,11 +978,6 @@ station_count_by_ifindex (uint32_t ifindex, int *station_count)
         },
         .station_count = 0,
     };
-    struct nl_sock *socket = NULL;
-    struct nl_cb *callbacks = NULL;
-    struct nl_msg *request = NULL;
-    int family_id;
-    int result = -1;
 
     if (ifindex == 0U || station_count == NULL) {
         errno = EINVAL;
@@ -1036,90 +985,17 @@ station_count_by_ifindex (uint32_t ifindex, int *station_count)
     }
     *station_count = 0;
 
-    socket = nl_socket_alloc ();
-    callbacks = nl_cb_alloc (NL_CB_DEFAULT);
-    request = nlmsg_alloc ();
-    if (socket == NULL || callbacks == NULL || request == NULL) {
-        errno = ENOMEM;
-        goto cleanup;
+    if (run_nl80211_query (NL80211_CMD_GET_STATION,
+                           NLM_F_REQUEST | NLM_F_DUMP,
+                           ifindex,
+                           station_message_callback,
+                           &state,
+                           &state.receive) != 0) {
+        return -1;
     }
 
-    if (genl_connect (socket) < 0 ||
-        nl_socket_set_buffer_size (socket,
-                                   NM_NL80211_SOCKET_BUFFER_SIZE,
-                                   NM_NL80211_SOCKET_BUFFER_SIZE) < 0 ||
-        configure_receive_timeout (socket) < 0) {
-        goto cleanup;
-    }
-
-    family_id = genl_ctrl_resolve (socket, "nl80211");
-    if (family_id < 0) {
-        goto cleanup;
-    }
-
-    if (genlmsg_put (request,
-                     NL_AUTO_PORT,
-                     NL_AUTO_SEQ,
-                     family_id,
-                     0,
-                     NLM_F_REQUEST | NLM_F_DUMP,
-                     NL80211_CMD_GET_STATION,
-                     0) == NULL ||
-        nla_put_u32 (request, NL80211_ATTR_IFINDEX, ifindex) < 0) {
-        goto cleanup;
-    }
-
-    if (nl_cb_set (callbacks,
-                   NL_CB_VALID,
-                   NL_CB_CUSTOM,
-                   station_message_callback,
-                   &state) < 0 ||
-        nl_cb_set (callbacks,
-                   NL_CB_ACK,
-                   NL_CB_CUSTOM,
-                   acknowledgement_callback,
-                   &state.receive) < 0 ||
-        nl_cb_set (callbacks,
-                   NL_CB_FINISH,
-                   NL_CB_CUSTOM,
-                   finish_callback,
-                   &state.receive) < 0 ||
-        nl_cb_err (callbacks,
-                   NL_CB_CUSTOM,
-                   error_callback,
-                   &state.receive) < 0) {
-        goto cleanup;
-    }
-
-    if (nl_send_auto_complete (socket, request) < 0) {
-        goto cleanup;
-    }
-
-    while (state.receive.pending != 0) {
-        int receive_result = nl_recvmsgs (socket, callbacks);
-
-        if (receive_result < 0) {
-            state.receive.error = receive_result;
-            break;
-        }
-    }
-
-    if (state.receive.error == 0) {
-        *station_count = state.station_count;
-        result = 0;
-    }
-
-cleanup:
-    if (request != NULL) {
-        nlmsg_free (request);
-    }
-    if (callbacks != NULL) {
-        nl_cb_put (callbacks);
-    }
-    if (socket != NULL) {
-        nl_socket_free (socket);
-    }
-    return result;
+    *station_count = state.station_count;
+    return 0;
 }
 
 static int
