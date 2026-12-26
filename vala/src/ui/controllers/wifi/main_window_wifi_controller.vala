@@ -23,12 +23,13 @@ public class MainWindowWifiController : Object {
     private Cancellable? refresh_cancellable = null;
     private Cancellable? add_network_cancellable = null;
     private Cancellable? share_cancellable = null;
+    private Cancellable? switch_refresh_cancellable = null;
+    private Cancellable? switch_toggle_cancellable = null;
     private bool refresh_in_flight = false;
     private bool refresh_shows_progress = false;
     private bool refresh_queued = false;
     private bool queued_refresh_shows_progress = false;
     private bool queued_refresh_requests_scan = false;
-    private bool updating_wifi_switch = false;
     private uint switch_refresh_epoch = 1;
     private uint share_operation_epoch = 1;
     private HashTable<string, WifiNetwork> active_wifi_by_device;
@@ -87,6 +88,8 @@ public class MainWindowWifiController : Object {
     public void on_page_leave () {
         cancel_refresh ();
         cancel_request (ref add_network_cancellable);
+        cancel_request (ref switch_refresh_cancellable);
+        cancel_request (ref switch_toggle_cancellable);
         cancel_share_request ();
         invalidate_ui_state ();
         connection_controller.on_page_leave ();
@@ -123,7 +126,6 @@ public class MainWindowWifiController : Object {
         if (switch_refresh_epoch == 0) {
             switch_refresh_epoch = 1;
         }
-        updating_wifi_switch = false;
         active_wifi_by_device.remove_all ();
     }
 
@@ -353,51 +355,72 @@ public class MainWindowWifiController : Object {
         }
     }
 
-    public bool is_updating_wifi_switch () {
-        return updating_wifi_switch;
+    private uint advance_switch_epoch () {
+        switch_refresh_epoch++;
+        if (switch_refresh_epoch == 0) {
+            switch_refresh_epoch = 1;
+        }
+        return switch_refresh_epoch;
     }
 
     public void refresh_switch_state () {
-        uint epoch = capture_ui_epoch ();
-        uint refresh_epoch = switch_refresh_epoch + 1;
-        if (refresh_epoch == 0) {
-            refresh_epoch = 1;
+        if (is_disposed) {
+            return;
         }
-        switch_refresh_epoch = refresh_epoch;
-        updating_wifi_switch = true;
+        uint epoch = capture_ui_epoch ();
+        uint refresh_epoch = advance_switch_epoch ();
+        cancel_request (ref switch_refresh_cancellable);
+        switch_refresh_cancellable = new Cancellable ();
+        var request = switch_refresh_cancellable;
 
-        nm.get_wifi_enabled_dbus.begin (null, (obj, res) => {
+        nm.get_wifi_enabled_dbus.begin (request, (obj, res) => {
             try {
                 bool enabled = nm.get_wifi_enabled_dbus.end (res);
-                if (is_ui_epoch_valid (epoch) && switch_refresh_epoch == refresh_epoch) {
+                if (is_ui_epoch_valid (epoch)
+                    && switch_refresh_epoch == refresh_epoch
+                    && switch_refresh_cancellable == request) {
+                    switch_refresh_cancellable = null;
                     wifi_switch_state_loaded (enabled);
                 }
             } catch (Error e) {
-                if (is_ui_epoch_valid (epoch) && switch_refresh_epoch == refresh_epoch) {
-                    host.debug_log ("Could not read WirelessEnabled: " + e.message);
+                if (switch_refresh_cancellable == request) {
+                    switch_refresh_cancellable = null;
                 }
-            } finally {
-                if (switch_refresh_epoch == refresh_epoch) {
-                    updating_wifi_switch = false;
+                if (is_ui_epoch_valid (epoch)
+                    && switch_refresh_epoch == refresh_epoch
+                    && !(e is IOError.CANCELLED)) {
+                    host.debug_log ("Could not read WirelessEnabled: " + e.message);
                 }
             }
         });
     }
 
     public void set_wifi_enabled (bool enabled) {
-        if (updating_wifi_switch) {
+        if (is_disposed) {
             return;
         }
         uint epoch = capture_ui_epoch ();
+        // Supersede any in-flight switch refresh so a stale D-Bus read cannot
+        // flip the switch back after the user's click.
+        advance_switch_epoch ();
+        cancel_request (ref switch_refresh_cancellable);
+        cancel_request (ref switch_toggle_cancellable);
+        switch_toggle_cancellable = new Cancellable ();
+        var request = switch_toggle_cancellable;
 
-        nm.set_wifi_enabled.begin (enabled, null, (obj, res) => {
+        nm.set_wifi_enabled.begin (enabled, request, (obj, res) => {
             try {
                 nm.set_wifi_enabled.end (res);
-                if (is_ui_epoch_valid (epoch)) {
-                    host.refresh_after_action (enabled);
+                if (!is_ui_epoch_valid (epoch) || switch_toggle_cancellable != request) {
+                    return;
                 }
+                switch_toggle_cancellable = null;
+                host.refresh_after_action (enabled);
             } catch (Error e) {
-                if (!is_ui_epoch_valid (epoch)) {
+                if (switch_toggle_cancellable == request) {
+                    switch_toggle_cancellable = null;
+                }
+                if (!is_ui_epoch_valid (epoch) || e is IOError.CANCELLED) {
                     return;
                 }
                 host.show_error (_("Could not toggle Wi-Fi: %s").printf (e.message));

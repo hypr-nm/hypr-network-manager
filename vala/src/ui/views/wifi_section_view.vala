@@ -33,9 +33,10 @@ namespace HyprNetworkManager.UI.Views {
         public Gtk.Button add_button { get; private set; }
 
         private MainWindowWifiController controller;
-        private IUiHost window_host;
+        private unowned IUiHost window_host;
         private WindowConfigContext config_context;
         private NetworkStateContext state_context;
+        private bool syncing_wifi_switch = false;
 
         private WifiNetwork? selected_wifi_network = null;
         private MainWindowWifiDetailsPage details_page;
@@ -134,7 +135,9 @@ namespace HyprNetworkManager.UI.Views {
                 render_networks (data, primary_connected_ssid);
             });
             controller.wifi_switch_state_loaded.connect ((enabled) => {
+                syncing_wifi_switch = true;
                 wifi_switch.set_active (enabled);
+                syncing_wifi_switch = false;
             });
             controller.hidden_network_connected.connect (() => {
                 show_add_error ("");
@@ -864,6 +867,9 @@ namespace HyprNetworkManager.UI.Views {
         }
 
         private void on_wifi_switch_changed () {
+            if (syncing_wifi_switch) {
+                return;
+            }
             controller.set_wifi_enabled (wifi_switch.get_active ());
         }
 
