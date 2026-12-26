@@ -35,7 +35,7 @@ private extern void gtk_style_provider_remove_for_display (
 public class NetworkManager : Gtk.Application {
     private AppConfig config;
     private MainWindow? window;
-    private BlankWindow? dismiss_overlay;
+    private GenericArray<BlankWindow> dismiss_overlays = new GenericArray<BlankWindow> ();
     private bool is_daemon;
     private bool initial_activation_skipped = false;
     private Gtk.CssProvider? current_css_provider = null;
@@ -255,21 +255,59 @@ public class NetworkManager : Gtk.Application {
         icon_theme.add_resource_path ("/yeab212/hypr-network-manager/icons/hicolor/symbolic/actions");
     }
 
-    private void hide_dismiss_overlay () {
-        if (dismiss_overlay == null) {
-            return;
+    private void hide_dismiss_overlays () {
+        for (uint i = 0; i < dismiss_overlays.length; i++) {
+            dismiss_overlays[i].close ();
         }
-        dismiss_overlay.close ();
-        dismiss_overlay = null;
+        dismiss_overlays.remove_range (0, dismiss_overlays.length);
     }
 
-    private void show_dismiss_overlay_for_monitor (Gdk.Monitor? monitor) {
-        if (window == null || dismiss_overlay != null || monitor == null) {
+    private void show_dismiss_overlays () {
+        if (window == null || !window.is_layer_shell_active) {
             return;
         }
 
-        dismiss_overlay = new BlankWindow (this, monitor, window.current_layer_mode);
-        dismiss_overlay.present ();
+        hide_dismiss_overlays ();
+
+        var display = Gdk.Display.get_default ();
+        if (display == null) {
+            return;
+        }
+
+        var monitors = display.get_monitors ();
+        uint count = monitors.get_n_items ();
+        for (uint i = 0; i < count; i++) {
+            var monitor = monitors.get_item (i) as Gdk.Monitor;
+            if (monitor == null) {
+                continue;
+            }
+            var overlay = new BlankWindow (this, monitor, window.current_layer_mode);
+            dismiss_overlays.add (overlay);
+            overlay.present ();
+        }
+    }
+
+    private void present_main_window () {
+        if (window == null) {
+            return;
+        }
+
+        // Map dismiss overlays strictly before MainWindow so compositors
+        // (including Hyprland 0.57+ reverse-order hit-testing and wlroots)
+        // stack MainWindow above BlankWindow within the same layer.
+        show_dismiss_overlays ();
+        window.present ();
+    }
+
+    public void request_dismiss_from_overlay () {
+        if (window == null) {
+            return;
+        }
+        if (window.has_active_transient_surfaces ()) {
+            debug_log ("request_dismiss_from_overlay: ignoring click while transient surface is active");
+            return;
+        }
+        request_close ();
     }
 
     public void request_close () {
@@ -291,32 +329,14 @@ public class NetworkManager : Gtk.Application {
         this.add_action (quit_action);
     }
 
-    private void on_main_window_mapped () {
-        if (window == null) {
-            return;
-        }
-
-        unowned Gdk.Surface surface = window.get_surface ();
-        var display = Gdk.Display.get_default ();
-        if (display != null) {
-            show_dismiss_overlay_for_monitor (display.get_monitor_at_surface (surface));
-        }
-
-        ulong id = 0;
-        id = surface.enter_monitor.connect ((monitor) => {
-            surface.disconnect (id);
-            show_dismiss_overlay_for_monitor (monitor);
-        });
-    }
-
     protected override void activate () {
         if (window != null) {
             if (window.visible) {
-                 request_close ();
+                request_close ();
             } else {
-                 load_theme_css (true);
-                 window.prepare_for_presentation ();
-                 window.present ();
+                load_theme_css (true);
+                window.prepare_for_presentation ();
+                present_main_window ();
             }
             return;
         }
@@ -335,17 +355,14 @@ public class NetworkManager : Gtk.Application {
             return;
         }
         window.close_request.connect (() => {
-            hide_dismiss_overlay ();
+            hide_dismiss_overlays ();
 
             // Conceal the window without terminating the resident application.
             window.visible = false;
             return true;
         });
-        window.map.connect (() => {
-            on_main_window_mapped ();
-        });
         window.unmap.connect (() => {
-            hide_dismiss_overlay ();
+            hide_dismiss_overlays ();
         });
 
         if (is_daemon && !initial_activation_skipped) {
@@ -355,6 +372,6 @@ public class NetworkManager : Gtk.Application {
             return;
         }
 
-        window.present ();
+        present_main_window ();
     }
 }

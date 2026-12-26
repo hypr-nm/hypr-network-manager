@@ -34,8 +34,35 @@ private extern void blank_window_style_provider_add_for_display (
 );
 
 public class BlankWindow : Gtk.ApplicationWindow {
+    private static Gtk.CssProvider? shared_css_provider = null;
+    private static bool shared_css_registered = false;
+
     private Gtk.Box click_surface;
     private Gtk.GestureClick blank_window_gesture;
+
+    private static void ensure_shared_css_provider () {
+        if (shared_css_registered) {
+            return;
+        }
+        var display = Gdk.Display.get_default ();
+        if (display == null) {
+            return;
+        }
+        shared_css_provider = new Gtk.CssProvider ();
+        shared_css_provider.load_from_string (
+            "window.blankwindow, .blank-window, .blank-window-surface {"
+            + "background-color: transparent;"
+            + "background: transparent;"
+            + "box-shadow: none;"
+            + "}"
+        );
+        blank_window_style_provider_add_for_display (
+            display,
+            shared_css_provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 50
+        );
+        shared_css_registered = true;
+    }
 
     public BlankWindow (NetworkManager app, Gdk.Monitor monitor, GtkLayerShell.Layer layer) {
         Object (application: app, css_name: "blankwindow");
@@ -65,7 +92,7 @@ public class BlankWindow : Gtk.ApplicationWindow {
         blank_window_gesture.propagation_phase = Gtk.PropagationPhase.BUBBLE;
 
         blank_window_gesture.pressed.connect ((n_press, x, y) => {
-            app.request_close ();
+            app.request_dismiss_from_overlay ();
         });
 
         GtkLayerShell.init_for_window (this);
@@ -84,22 +111,7 @@ public class BlankWindow : Gtk.ApplicationWindow {
         GtkLayerShell.set_exclusive_zone (this, -1);
 
         add_css_class (MainWindowCssClasses.BLANK_WINDOW);
-        var provider = new Gtk.CssProvider ();
-        provider.load_from_string (
-            "window.blankwindow, .blank-window, .blank-window-surface {"
-            + "background-color: transparent;"
-            + "background: transparent;"
-            + "box-shadow: none;"
-            + "}"
-        );
-        var display = Gdk.Display.get_default ();
-        if (display != null) {
-            blank_window_style_provider_add_for_display (
-                display,
-                provider,
-                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 50
-            );
-        }
+        ensure_shared_css_provider ();
     }
 
     protected override void snapshot (Gtk.Snapshot snapshot) {

@@ -55,6 +55,11 @@ public class MainWindow : Gtk.ApplicationWindow, IWindowHost, IWidgetFactory, IU
     private TransientSurfaceTracker transient_surface_tracker;
     private MainWindowDismissHandler dismiss_handler;
     private bool layer_shell_active = false;
+    public bool is_layer_shell_active {
+        get {
+            return layer_shell_active;
+        }
+    }
     public GtkLayerShell.Layer current_layer_mode { get; private set; }
     private NetworkStateContext state_context;
     private HyprNetworkManager.UI.Views.AppContentNavigationManager nav_manager;
@@ -192,6 +197,11 @@ public class MainWindow : Gtk.ApplicationWindow, IWindowHost, IWidgetFactory, IU
     public void prepare_for_presentation () {
         reset_ui_state ();
         refresh_all ();
+    }
+
+    public bool has_active_transient_surfaces () {
+        return transient_surface_tracker != null
+            && transient_surface_tracker.has_active_surfaces ();
     }
 
     private void reset_ui_state () {
