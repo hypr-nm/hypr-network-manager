@@ -19,10 +19,15 @@ using Constants;
 
 public class MainWindowVpnController : Object {
     private HyprNetworkManager.Backend.IVpnClient nm;
-    private HyprNetworkManager.UI.Interfaces.IWindowHost host;
+    private unowned HyprNetworkManager.UI.Interfaces.IWindowHost host;
     private HyprNetworkManager.Models.NetworkStateContext state_context;
-    private uint operation_epoch = 1;
-    private Cancellable? current_cancellable = null;
+    private bool is_disposed = false;
+    private uint ui_epoch = 1;
+    private uint page_epoch = 1;
+    private Cancellable? refresh_cancellable = null;
+    private Cancellable? details_cancellable = null;
+    private Cancellable? edit_cancellable = null;
+    private HashTable<string, Cancellable> active_actions;
     private bool refresh_shows_progress = false;
 
     public signal void refresh_started ();
@@ -54,45 +59,64 @@ public class MainWindowVpnController : Object {
         this.host = host;
         this.nm = nm;
         this.state_context = state_context;
+        this.active_actions = new HashTable<string, Cancellable> (str_hash, str_equal);
     }
 
-    private void advance_operation_epoch () {
-        operation_epoch++;
-        if (operation_epoch == 0) {
-            operation_epoch = 1;
+    private void cancel_request (ref Cancellable? request) {
+        if (request != null) {
+            request.cancel ();
+            request = null;
         }
     }
 
-    private uint begin_operation (out Cancellable cancellable) {
-        advance_operation_epoch ();
-        finish_refresh_progress ();
-        if (current_cancellable != null) {
-            current_cancellable.cancel ();
+    private void cancel_all_actions () {
+        var iter = HashTableIter<string, Cancellable> (active_actions);
+        unowned string key;
+        unowned Cancellable cancellable;
+        while (iter.next (out key, out cancellable)) {
+            cancellable.cancel ();
         }
-
-        cancellable = new Cancellable ();
-        current_cancellable = cancellable;
-        return operation_epoch;
+        active_actions.remove_all ();
     }
 
-    private bool is_operation_current (uint epoch, Cancellable cancellable) {
-        return epoch == operation_epoch
-            && current_cancellable == cancellable
+    private Cancellable begin_connection_action (string id) {
+        var existing = active_actions.lookup (id);
+        if (existing != null) {
+            existing.cancel ();
+        }
+        var cancellable = new Cancellable ();
+        active_actions.insert (id, cancellable);
+        return cancellable;
+    }
+
+    private bool is_connection_action_current (
+        uint epoch,
+        string id,
+        Cancellable cancellable
+    ) {
+        return !is_disposed
+            && epoch == ui_epoch
+            && active_actions.lookup (id) == cancellable
             && !cancellable.is_cancelled ();
     }
 
-    private void finish_operation (Cancellable cancellable) {
-        if (current_cancellable == cancellable) {
-            current_cancellable = null;
+    private void finish_connection_action (string id, Cancellable cancellable) {
+        if (active_actions.lookup (id) == cancellable) {
+            active_actions.remove (id);
         }
     }
 
-    private void invalidate_current_operation () {
-        advance_operation_epoch ();
-        finish_refresh_progress ();
-        if (current_cancellable != null) {
-            current_cancellable.cancel ();
-            current_cancellable = null;
+    private void advance_page_epoch () {
+        page_epoch++;
+        if (page_epoch == 0) {
+            page_epoch = 1;
+        }
+    }
+
+    private void advance_ui_epoch () {
+        ui_epoch++;
+        if (ui_epoch == 0) {
+            ui_epoch = 1;
         }
     }
 
@@ -109,44 +133,58 @@ public class MainWindowVpnController : Object {
     }
 
     public void load_details (VpnConnection connection) {
-        Cancellable cancellable;
-        uint epoch = begin_operation (out cancellable);
+        if (is_disposed) {
+            return;
+        }
+        cancel_request (ref details_cancellable);
+        details_cancellable = new Cancellable ();
+        var cancellable = details_cancellable;
+        uint epoch = page_epoch;
 
         nm.get_vpn_details.begin (connection_id (connection), cancellable, (obj, res) => {
             try {
                 var details = nm.get_vpn_details.end (res);
-                if (!is_operation_current (epoch, cancellable)) {
+                if (is_disposed || epoch != page_epoch || details_cancellable != cancellable) {
                     return;
                 }
-                finish_operation (cancellable);
+                details_cancellable = null;
                 details_loaded (connection, details);
             } catch (Error e) {
-                if (!is_operation_current (epoch, cancellable)) {
+                if (details_cancellable == cancellable) {
+                    details_cancellable = null;
+                }
+                if (is_disposed || epoch != page_epoch || e is IOError.CANCELLED) {
                     return;
                 }
-                finish_operation (cancellable);
                 log_error ("vpn-controller", "Failed to fetch VPN details: " + e.message);
             }
         });
     }
 
     public void load_edit_details (VpnConnection connection) {
-        Cancellable cancellable;
-        uint epoch = begin_operation (out cancellable);
+        if (is_disposed) {
+            return;
+        }
+        cancel_request (ref details_cancellable);
+        details_cancellable = new Cancellable ();
+        var cancellable = details_cancellable;
+        uint epoch = page_epoch;
 
         nm.get_vpn_details.begin (connection_id (connection), cancellable, (obj, res) => {
             try {
                 var details = nm.get_vpn_details.end (res);
-                if (!is_operation_current (epoch, cancellable)) {
+                if (is_disposed || epoch != page_epoch || details_cancellable != cancellable) {
                     return;
                 }
-                finish_operation (cancellable);
+                details_cancellable = null;
                 edit_details_loaded (connection, details);
             } catch (Error e) {
-                if (!is_operation_current (epoch, cancellable)) {
+                if (details_cancellable == cancellable) {
+                    details_cancellable = null;
+                }
+                if (is_disposed || epoch != page_epoch || e is IOError.CANCELLED) {
                     return;
                 }
-                finish_operation (cancellable);
                 log_error ("vpn-controller", "Failed to fetch VPN details for edit: " + e.message);
             }
         });
@@ -157,68 +195,88 @@ public class MainWindowVpnController : Object {
         VpnUpdateRequest request,
         bool close_after_apply
     ) {
+        if (is_disposed) {
+            return;
+        }
         request.name = connection.name;
 
-        Cancellable cancellable;
-        uint epoch = begin_operation (out cancellable);
+        cancel_request (ref edit_cancellable);
+        edit_cancellable = new Cancellable ();
+        var cancellable = edit_cancellable;
+        uint epoch = page_epoch;
+
         nm.update_vpn_settings.begin (connection_id (connection), request, cancellable, (obj, res) => {
             try {
                 nm.update_vpn_settings.end (res);
-                if (!is_operation_current (epoch, cancellable)) {
+                if (is_disposed || epoch != page_epoch || edit_cancellable != cancellable) {
                     return;
                 }
-                finish_operation (cancellable);
+                edit_cancellable = null;
                 update_succeeded (connection, close_after_apply);
             } catch (Error e) {
-                if (!is_operation_current (epoch, cancellable)) {
+                if (edit_cancellable == cancellable) {
+                    edit_cancellable = null;
+                }
+                if (is_disposed || epoch != page_epoch || e is IOError.CANCELLED) {
                     return;
                 }
-                finish_operation (cancellable);
                 edit_failed (_("Apply failed: %s").printf (e.message));
             }
         });
     }
 
     public void apply_setup (VpnUpdateRequest request) {
-        Cancellable cancellable;
-        uint epoch = begin_operation (out cancellable);
+        if (is_disposed) {
+            return;
+        }
+        cancel_request (ref edit_cancellable);
+        edit_cancellable = new Cancellable ();
+        var cancellable = edit_cancellable;
+        uint epoch = page_epoch;
 
         nm.create_vpn.begin (request, cancellable, (obj, res) => {
             try {
                 nm.create_vpn.end (res);
-                if (!is_operation_current (epoch, cancellable)) {
+                if (is_disposed || epoch != page_epoch || edit_cancellable != cancellable) {
                     return;
                 }
-                finish_operation (cancellable);
+                edit_cancellable = null;
                 setup_succeeded ();
             } catch (Error e) {
-                if (!is_operation_current (epoch, cancellable)) {
+                if (edit_cancellable == cancellable) {
+                    edit_cancellable = null;
+                }
+                if (is_disposed || epoch != page_epoch || e is IOError.CANCELLED) {
                     return;
                 }
-                finish_operation (cancellable);
                 setup_failed (_("Setup failed: %s").printf (e.message));
             }
         });
     }
 
     public void toggle_vpn_connection (VpnConnection connection) {
-        Cancellable cancellable;
-        uint epoch = begin_operation (out cancellable);
+        if (is_disposed) {
+            return;
+        }
+        string id = connection_id (connection);
+        uint epoch = ui_epoch;
+        var cancellable = begin_connection_action (id);
 
         if (connection.is_connected) {
-            nm.disconnect_vpn.begin (connection_id (connection), cancellable, (obj, res) => {
+            nm.disconnect_vpn.begin (id, cancellable, (obj, res) => {
                 try {
                     nm.disconnect_vpn.end (res);
-                    if (!is_operation_current (epoch, cancellable)) {
+                    if (!is_connection_action_current (epoch, id, cancellable)) {
                         return;
                     }
-                    finish_operation (cancellable);
+                    finish_connection_action (id, cancellable);
                     toggle_succeeded (connection);
                 } catch (Error e) {
-                    if (!is_operation_current (epoch, cancellable)) {
+                    bool current = is_connection_action_current (epoch, id, cancellable);
+                    finish_connection_action (id, cancellable);
+                    if (!current || e is IOError.CANCELLED) {
                         return;
                     }
-                    finish_operation (cancellable);
                     host.show_vpn_error (
                         connection.name,
                         _("VPN disconnect failed: %s").printf (e.message)
@@ -228,19 +286,20 @@ public class MainWindowVpnController : Object {
             return;
         }
 
-        nm.connect_vpn.begin (connection_id (connection), cancellable, (obj, res) => {
+        nm.connect_vpn.begin (id, cancellable, (obj, res) => {
             try {
                 nm.connect_vpn.end (res);
-                if (!is_operation_current (epoch, cancellable)) {
+                if (!is_connection_action_current (epoch, id, cancellable)) {
                     return;
                 }
-                finish_operation (cancellable);
+                finish_connection_action (id, cancellable);
                 toggle_succeeded (connection);
             } catch (Error e) {
-                if (!is_operation_current (epoch, cancellable)) {
+                bool current = is_connection_action_current (epoch, id, cancellable);
+                finish_connection_action (id, cancellable);
+                if (!current || e is IOError.CANCELLED) {
                     return;
                 }
-                finish_operation (cancellable);
                 host.show_vpn_error (
                     connection.name,
                     _("VPN connect failed: %s").printf (e.message)
@@ -250,24 +309,29 @@ public class MainWindowVpnController : Object {
     }
 
     public void toggle_list_connection (VpnConnection connection) {
+        if (is_disposed) {
+            return;
+        }
         state_context.clear_vpn_error (connection.name);
-        Cancellable cancellable;
-        uint epoch = begin_operation (out cancellable);
+        string id = connection_id (connection);
+        uint epoch = ui_epoch;
+        var cancellable = begin_connection_action (id);
 
         if (connection.is_connected) {
-            nm.disconnect_vpn.begin (connection_id (connection), cancellable, (obj, res) => {
+            nm.disconnect_vpn.begin (id, cancellable, (obj, res) => {
                 try {
                     nm.disconnect_vpn.end (res);
-                    if (!is_operation_current (epoch, cancellable)) {
+                    if (!is_connection_action_current (epoch, id, cancellable)) {
                         return;
                     }
-                    finish_operation (cancellable);
+                    finish_connection_action (id, cancellable);
                     host.refresh_after_action (false);
                 } catch (Error e) {
-                    if (!is_operation_current (epoch, cancellable)) {
+                    bool current = is_connection_action_current (epoch, id, cancellable);
+                    finish_connection_action (id, cancellable);
+                    if (!current || e is IOError.CANCELLED) {
                         return;
                     }
-                    finish_operation (cancellable);
                     host.show_vpn_error (
                         connection.name,
                         _("VPN disconnect failed: %s").printf (e.message)
@@ -277,19 +341,20 @@ public class MainWindowVpnController : Object {
             return;
         }
 
-        nm.connect_vpn.begin (connection_id (connection), cancellable, (obj, res) => {
+        nm.connect_vpn.begin (id, cancellable, (obj, res) => {
             try {
                 nm.connect_vpn.end (res);
-                if (!is_operation_current (epoch, cancellable)) {
+                if (!is_connection_action_current (epoch, id, cancellable)) {
                     return;
                 }
-                finish_operation (cancellable);
+                finish_connection_action (id, cancellable);
                 host.refresh_after_action (false);
             } catch (Error e) {
-                if (!is_operation_current (epoch, cancellable)) {
+                bool current = is_connection_action_current (epoch, id, cancellable);
+                finish_connection_action (id, cancellable);
+                if (!current || e is IOError.CANCELLED) {
                     return;
                 }
-                finish_operation (cancellable);
                 host.show_vpn_error (
                     connection.name,
                     _("VPN connect failed: %s").printf (e.message)
@@ -299,22 +364,27 @@ public class MainWindowVpnController : Object {
     }
 
     public void delete_vpn (VpnConnection connection) {
-        Cancellable cancellable;
-        uint epoch = begin_operation (out cancellable);
+        if (is_disposed) {
+            return;
+        }
+        string id = connection_id (connection);
+        uint epoch = ui_epoch;
+        var cancellable = begin_connection_action (id);
 
-        nm.delete_vpn.begin (connection_id (connection), cancellable, (obj, res) => {
+        nm.delete_vpn.begin (id, cancellable, (obj, res) => {
             try {
                 nm.delete_vpn.end (res);
-                if (!is_operation_current (epoch, cancellable)) {
+                if (!is_connection_action_current (epoch, id, cancellable)) {
                     return;
                 }
-                finish_operation (cancellable);
+                finish_connection_action (id, cancellable);
                 delete_succeeded (connection);
             } catch (Error e) {
-                if (!is_operation_current (epoch, cancellable)) {
+                bool current = is_connection_action_current (epoch, id, cancellable);
+                finish_connection_action (id, cancellable);
+                if (!current || e is IOError.CANCELLED) {
                     return;
                 }
-                finish_operation (cancellable);
                 host.show_vpn_error (
                     connection.name,
                     _("VPN delete failed: %s").printf (e.message)
@@ -324,19 +394,38 @@ public class MainWindowVpnController : Object {
     }
 
     public void on_page_leave () {
-        invalidate_current_operation ();
+        advance_page_epoch ();
+        cancel_request (ref details_cancellable);
+        cancel_request (ref edit_cancellable);
     }
 
     public void dispose_controller () {
-        invalidate_current_operation ();
+        if (is_disposed) {
+            return;
+        }
+        is_disposed = true;
+        advance_ui_epoch ();
+        advance_page_epoch ();
+        finish_refresh_progress ();
+        cancel_request (ref refresh_cancellable);
+        cancel_request (ref details_cancellable);
+        cancel_request (ref edit_cancellable);
+        cancel_all_actions ();
     }
 
     public void refresh (bool show_progress = true) {
-        if (!show_progress && current_cancellable != null) {
+        if (is_disposed) {
             return;
         }
-        Cancellable cancellable;
-        uint epoch = begin_operation (out cancellable);
+        if (!show_progress && refresh_cancellable != null) {
+            return;
+        }
+        finish_refresh_progress ();
+        cancel_request (ref refresh_cancellable);
+        refresh_cancellable = new Cancellable ();
+        var cancellable = refresh_cancellable;
+        uint epoch = ui_epoch;
+
         refresh_shows_progress = show_progress;
         if (show_progress) {
             refresh_started ();
@@ -345,10 +434,10 @@ public class MainWindowVpnController : Object {
         nm.get_vpn_connections.begin (cancellable, (obj, res) => {
             try {
                 var connections = nm.get_vpn_connections.end (res);
-                if (!is_operation_current (epoch, cancellable)) {
+                if (is_disposed || epoch != ui_epoch || refresh_cancellable != cancellable) {
                     return;
                 }
-                finish_operation (cancellable);
+                refresh_cancellable = null;
 
                 var result = new VpnConnection[connections.length ()];
                 int index = 0;
@@ -358,10 +447,12 @@ public class MainWindowVpnController : Object {
                 connections_loaded (result);
                 finish_refresh_progress ();
             } catch (Error e) {
-                if (!is_operation_current (epoch, cancellable)) {
+                if (refresh_cancellable == cancellable) {
+                    refresh_cancellable = null;
+                }
+                if (is_disposed || epoch != ui_epoch || e is IOError.CANCELLED) {
                     return;
                 }
-                finish_operation (cancellable);
                 finish_refresh_progress ();
                 host.show_vpn_error ("all", _("VPN refresh failed: %s").printf (e.message));
             }
