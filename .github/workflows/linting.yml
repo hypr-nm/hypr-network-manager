@@ -22,6 +22,7 @@ jobs:
         uses: elementary/actions/vala-lint@master
         with:
           dir: vala/src/
+          conf: vala-lint.conf
           fail: true
 
   shell-lint:
