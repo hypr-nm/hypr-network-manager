@@ -21,7 +21,7 @@ public class MainWindowEthernetConnectionController : Object {
     private uint ui_epoch = 1;
     private uint[] timeout_source_ids = {};
     private HyprNetworkManager.Backend.IEthernetClient nm;
-    private HyprNetworkManager.UI.Interfaces.IWindowHost host;
+    private unowned HyprNetworkManager.UI.Interfaces.IWindowHost host;
     private HyprNetworkManager.Models.NetworkStateContext state_context;
 
     public signal void refresh_requested ();

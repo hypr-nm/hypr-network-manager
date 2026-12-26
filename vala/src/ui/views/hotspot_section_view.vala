@@ -30,7 +30,7 @@ namespace HyprNetworkManager.UI.Views {
         public Gtk.Widget widget { get; private set; }
 
         private MainWindowHotspotController controller;
-        private IUiHost window_host;
+        private unowned IUiHost window_host;
 
         private Gtk.Switch toggle_switch;
         private Gtk.Entry ssid_entry;

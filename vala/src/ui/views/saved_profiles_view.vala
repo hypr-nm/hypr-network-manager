@@ -29,7 +29,7 @@ namespace HyprNetworkManager.UI.Views {
         private MainWindowProfilesPage profiles_page;
         private MainWindowProfilesDetailsPage profiles_details_page;
         private MainWindowWifiSavedEditPage wifi_saved_edit_page;
-        private IUiHost window_host;
+        private unowned IUiHost window_host;
         private MainWindowEthernetController ethernet_controller;
         private MainWindowProfilesController profiles_controller;
         private Gtk.Stack main_content_stack;

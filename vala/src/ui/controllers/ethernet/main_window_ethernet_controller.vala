@@ -20,7 +20,7 @@ using GLib;
 
 public class MainWindowEthernetController : Object {
     private HyprNetworkManager.Backend.IEthernetClient nm;
-    private HyprNetworkManager.UI.Interfaces.IWindowHost host;
+    private unowned HyprNetworkManager.UI.Interfaces.IWindowHost host;
     private HyprNetworkManager.Models.NetworkStateContext state_context;
     private MainWindowEthernetConnectionController connection_controller;
     private bool is_disposed = false;

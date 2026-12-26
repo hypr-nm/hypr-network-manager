@@ -559,7 +559,14 @@ public class MainWindow : Gtk.ApplicationWindow, IWindowHost, IWidgetFactory, IU
         wifi_controller.dispose_controller ();
         ethernet_controller.dispose_controller ();
         vpn_controller.dispose_controller ();
+        profiles_controller.dispose_controller ();
+        hotspot_controller.dispose_controller ();
         flight_mode_controller.dispose_controller ();
+    }
+
+    public override void dispose () {
+        dispose_lifecycle_owners ();
+        base.dispose ();
     }
 
     ~MainWindow () {

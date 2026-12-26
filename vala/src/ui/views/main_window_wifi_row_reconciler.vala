@@ -11,7 +11,7 @@ using Constants;
 using Gtk;
 
 public class MainWindowWifiRowReconciler : Object {
-    private HyprNetworkManager.UI.Interfaces.IWindowHost host;
+    private unowned HyprNetworkManager.UI.Interfaces.IWindowHost host;
     private string[] wifi_row_order = {};
 
     public MainWindowWifiRowReconciler (

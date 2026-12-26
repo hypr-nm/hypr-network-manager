@@ -155,9 +155,10 @@ private static void test_connection_state_is_candidate_specific () {
     // as disconnected when it is the candidate selected in the radio picker.
     state.active_wifi_connections.insert (disconnected_candidate.network_key, true);
 
+    var host = new WifiDetailsTestHost ();
     var controller = new MainWindowWifiDetailsEditController (
         new FakeWifiClient (),
-        new WifiDetailsTestHost (),
+        host,
         state
     );
 
@@ -168,9 +169,10 @@ private static void test_connection_state_is_candidate_specific () {
 
 private static void test_hidden_connect_uses_selected_radio () {
     var client = new FakeWifiClient ();
+    var host = new WifiDetailsTestHost ();
     var controller = new MainWindowWifiController (
         client,
-        new WifiDetailsTestHost (),
+        host,
         new NetworkStateContext ()
     );
     var loop = new MainLoop ();
@@ -209,9 +211,10 @@ private static void test_hidden_connect_uses_selected_radio () {
 
 private static void test_hidden_connect_requires_selected_radio () {
     var client = new FakeWifiClient ();
+    var host = new WifiDetailsTestHost ();
     var controller = new MainWindowWifiController (
         client,
-        new WifiDetailsTestHost (),
+        host,
         new NetworkStateContext ()
     );
     string failure = "";
@@ -233,9 +236,10 @@ private static void test_hidden_connect_requires_selected_radio () {
 
 private static void test_refresh_progress_is_explicit () {
     var client = new FakeWifiClient ();
+    var host = new WifiDetailsTestHost ();
     var controller = new MainWindowWifiController (
         client,
-        new WifiDetailsTestHost (),
+        host,
         new NetworkStateContext ()
     );
     var loop = new MainLoop ();

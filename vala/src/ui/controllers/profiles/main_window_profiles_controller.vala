@@ -22,7 +22,8 @@ using HyprNetworkManager.UI.Interfaces;
 
 public class MainWindowProfilesController : Object {
     private IProfilesClient nm;
-    private IWindowHost host;
+    private unowned IWindowHost host;
+    private bool is_disposed = false;
     private uint ui_epoch = 1;
     private Cancellable? wifi_profiles_cancellable = null;
     private Cancellable? ethernet_profiles_cancellable = null;
@@ -63,7 +64,18 @@ public class MainWindowProfilesController : Object {
         cancel_request (ref ethernet_settings_cancellable);
     }
 
+    public void dispose_controller () {
+        if (is_disposed) {
+            return;
+        }
+        is_disposed = true;
+        on_page_leave ();
+    }
+
     public void refresh_saved_wifi_profiles () {
+        if (is_disposed) {
+            return;
+        }
         uint epoch = ui_epoch;
         cancel_request (ref wifi_profiles_cancellable);
         wifi_profiles_cancellable = new Cancellable ();
@@ -96,6 +108,9 @@ public class MainWindowProfilesController : Object {
     }
 
     public void refresh_saved_ethernet_profiles () {
+        if (is_disposed) {
+            return;
+        }
         uint epoch = ui_epoch;
         cancel_request (ref ethernet_profiles_cancellable);
         ethernet_profiles_cancellable = new Cancellable ();
@@ -134,6 +149,9 @@ public class MainWindowProfilesController : Object {
     }
 
     public void load_wifi_profile_settings (WifiSavedProfile profile) {
+        if (is_disposed) {
+            return;
+        }
         uint epoch = ui_epoch;
         cancel_request (ref wifi_settings_cancellable);
         wifi_settings_cancellable = new Cancellable ();
@@ -159,6 +177,9 @@ public class MainWindowProfilesController : Object {
     }
 
     public void load_ethernet_profile_settings (NetworkDevice device) {
+        if (is_disposed) {
+            return;
+        }
         uint epoch = ui_epoch;
         cancel_request (ref ethernet_settings_cancellable);
         ethernet_settings_cancellable = new Cancellable ();
@@ -179,6 +200,9 @@ public class MainWindowProfilesController : Object {
         WifiSavedProfileUpdateRequest profile_request,
         WifiNetworkUpdateRequest network_request
     ) {
+        if (is_disposed) {
+            return;
+        }
         uint epoch = ui_epoch;
         cancel_request (ref wifi_update_cancellable);
         wifi_update_cancellable = new Cancellable ();
@@ -226,6 +250,9 @@ public class MainWindowProfilesController : Object {
     }
 
     public void delete_wifi_profile (WifiSavedProfile profile) {
+        if (is_disposed) {
+            return;
+        }
         uint epoch = ui_epoch;
         cancel_request (ref wifi_delete_cancellable);
         wifi_delete_cancellable = new Cancellable ();

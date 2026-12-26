@@ -13,7 +13,7 @@ using HyprNetworkManager.Backend;
 
 public class MainWindowWifiController : Object {
     private IWifiClient nm;
-    private HyprNetworkManager.UI.Interfaces.IWindowHost host;
+    private unowned HyprNetworkManager.UI.Interfaces.IWindowHost host;
     private HyprNetworkManager.Models.NetworkStateContext state_context;
     private MainWindowWifiConnectionController connection_controller;
     private MainWindowWifiDetailsEditController details_edit_controller;

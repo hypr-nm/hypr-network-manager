@@ -12,7 +12,7 @@ using GLib;
 
 public class MainWindowWifiDetailsEditController : Object {
     private HyprNetworkManager.Backend.IWifiClient nm;
-    private HyprNetworkManager.UI.Interfaces.IWindowHost host;
+    private unowned HyprNetworkManager.UI.Interfaces.IWindowHost host;
     private HyprNetworkManager.Models.NetworkStateContext state_context;
     private const uint WIFI_RECONNECT_CHECK_INTERVAL_MS = 300;
     private const uint WIFI_RECONNECT_MAX_WAIT_MS = 10000;

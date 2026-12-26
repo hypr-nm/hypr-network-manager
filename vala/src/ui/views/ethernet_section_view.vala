@@ -29,7 +29,7 @@ namespace HyprNetworkManager.UI.Views {
         public Gtk.Button refresh_button { get; private set; }
 
         private MainWindowEthernetController controller;
-        private IUiHost window_host;
+        private unowned IUiHost window_host;
         private MainWindowEthernetDetailsPage details_page;
         private MainWindowEthernetEditPage edit_page;
         private NetworkDevice? selected_device = null;

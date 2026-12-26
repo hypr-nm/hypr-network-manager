@@ -20,7 +20,7 @@ public class MainWindowWifiConnectionController : Object {
     private bool is_disposed = false;
     private uint ui_epoch = 1;
     private uint[] timeout_source_ids = {};
-    private HyprNetworkManager.UI.Interfaces.IWindowHost host;
+    private unowned HyprNetworkManager.UI.Interfaces.IWindowHost host;
     private HyprNetworkManager.Models.NetworkStateContext state_context;
 
     public MainWindowWifiConnectionController (HyprNetworkManager.UI.Interfaces.IWindowHost host,

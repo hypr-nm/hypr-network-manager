@@ -26,7 +26,7 @@ public class MainWindowRefreshCoordinator : Object {
 
     private HyprNetworkManager.Backend.INetworkEventClient nm;
     private uint refresh_interval_seconds;
-    private IWindowHost host;
+    private unowned IWindowHost host;
 
     private uint periodic_refresh_source_id = 0;
     private uint signal_refresh_source_id = 0;
