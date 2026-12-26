@@ -231,6 +231,8 @@ namespace Constants {
         public const uint AP_ACTIVATION_TIMEOUT_MS = 10000;
         public const int HOTSPOT_SHUTDOWN_MAX_POLLS = 20;
         public const uint HOTSPOT_SHUTDOWN_POLL_INTERVAL_MS = 250;
+        public const uint HOTSPOT_HELPER_COMMAND_TIMEOUT_MS = 60000;
+        public const uint HOTSPOT_PGREP_TIMEOUT_MS = 5000;
         public const uint ERROR_HIDE_DELAY_MS = 5000;
         public const uint DEFAULT_SCAN_INTERVAL_SECONDS = 30;
         public const uint PENDING_WIFI_CONNECT_TIMEOUT_MS = 45000;

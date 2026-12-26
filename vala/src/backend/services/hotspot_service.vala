@@ -117,29 +117,15 @@ public class HotspotService : GLib.Object {
         int result = -1;
         uint32 selected_frequency_mhz = 0;
         uint32 selected_channel = 0;
-        SourceFunc resume = select_regulatory_channel.callback;
-        MainContext caller_context = MainContext.ref_thread_default ();
 
-        new Thread<void*> ("nl80211-channel-query", () => {
-            try {
-                result = Nl80211.ap_channel_by_iface (
-                    iface,
-                    requested_band,
-                    preferred_frequency_mhz,
-                    out selected_frequency_mhz,
-                    out selected_channel);
-            } finally {
-                caller_context.invoke ((owned) resume);
-            }
-            return null;
-        });
-
-        yield;
-
-        if (cancellable != null && cancellable.is_cancelled ()) {
-            throw new IOError.CANCELLED (
-                "Hotspot channel selection was cancelled");
-        }
+        yield Nl80211ApMonitor.run_in_worker (() => {
+            result = Nl80211.ap_channel_by_iface (
+                iface,
+                requested_band,
+                preferred_frequency_mhz,
+                out selected_frequency_mhz,
+                out selected_channel);
+        }, cancellable);
         if (result != 0 || selected_channel == 0) {
             throw new IOError.NOT_SUPPORTED (
                 ("No non-DFS %s hotspot channel is available on '%s' " +
@@ -420,7 +406,9 @@ public class HotspotService : GLib.Object {
                 && create_ap_log_reports_failure (log_file)) {
                 break;
             }
-            yield Nl80211ApMonitor.async_sleep (Timeouts.AP_MONITOR_POLL_INTERVAL_MS);
+            yield Nl80211ApMonitor.async_sleep (
+                Timeouts.AP_MONITOR_POLL_INTERVAL_MS,
+                cancellable);
         }
 
         string detail = create_ap_log_summary (log_file);
@@ -430,6 +418,92 @@ public class HotspotService : GLib.Object {
         }
         throw new IOError.FAILED (
             "create_ap services did not remain ready");
+    }
+
+    private async void wait_subprocess_with_timeout_async (
+        GLib.Subprocess proc,
+        uint timeout_ms,
+        Cancellable? cancellable
+    ) throws Error {
+        var linked = new Cancellable ();
+        ulong parent_cancel_id = 0;
+        if (cancellable != null) {
+            if (cancellable.is_cancelled ()) {
+                proc.force_exit ();
+                throw new IOError.CANCELLED ("Hotspot command was cancelled");
+            }
+            parent_cancel_id = cancellable.connect (() => {
+                linked.cancel ();
+            });
+        }
+
+        bool timed_out = false;
+        uint timeout_id = Timeout.add (timeout_ms, () => {
+            timed_out = true;
+            linked.cancel ();
+            proc.force_exit ();
+            return false;
+        });
+
+        try {
+            yield proc.wait_check_async (linked);
+        } catch (Error e) {
+            if (timed_out) {
+                throw new IOError.TIMED_OUT ("Hotspot helper command timed out");
+            }
+            throw e;
+        } finally {
+            if (timeout_id != 0) {
+                Source.remove (timeout_id);
+            }
+            if (cancellable != null && parent_cancel_id != 0) {
+                cancellable.disconnect (parent_cancel_id);
+            }
+        }
+    }
+
+    private async string? communicate_subprocess_with_timeout_async (
+        GLib.Subprocess proc,
+        uint timeout_ms,
+        Cancellable? cancellable
+    ) throws Error {
+        var linked = new Cancellable ();
+        ulong parent_cancel_id = 0;
+        if (cancellable != null) {
+            if (cancellable.is_cancelled ()) {
+                proc.force_exit ();
+                throw new IOError.CANCELLED ("Subprocess query was cancelled");
+            }
+            parent_cancel_id = cancellable.connect (() => {
+                linked.cancel ();
+            });
+        }
+
+        bool timed_out = false;
+        uint timeout_id = Timeout.add (timeout_ms, () => {
+            timed_out = true;
+            linked.cancel ();
+            proc.force_exit ();
+            return false;
+        });
+
+        try {
+            string? stdout_content;
+            yield proc.communicate_utf8_async (null, linked, out stdout_content, null);
+            return stdout_content;
+        } catch (Error e) {
+            if (timed_out) {
+                throw new IOError.TIMED_OUT ("Hotspot subprocess query timed out");
+            }
+            throw e;
+        } finally {
+            if (timeout_id != 0) {
+                Source.remove (timeout_id);
+            }
+            if (cancellable != null && parent_cancel_id != 0) {
+                cancellable.disconnect (parent_cancel_id);
+            }
+        }
     }
 
     private async void stop_create_ap_pid (
@@ -448,7 +522,10 @@ public class HotspotService : GLib.Object {
         var stop_proc = new GLib.Subprocess.newv (
             argv,
             GLib.SubprocessFlags.NONE);
-        yield stop_proc.wait_check_async (cancellable);
+        yield wait_subprocess_with_timeout_async (
+            stop_proc,
+            Timeouts.HOTSPOT_HELPER_COMMAND_TIMEOUT_MS,
+            cancellable);
     }
 
     private void remove_runtime_file (string path) {
@@ -587,6 +664,8 @@ public class HotspotService : GLib.Object {
 
         try {
             yield HotspotConfigStorage.load (config, cancellable);
+        } catch (IOError.CANCELLED e) {
+            throw e;
         } catch (Error e) {
             debug_log ("Failed to load hotspot config: " + e.message);
         }
@@ -662,6 +741,8 @@ public class HotspotService : GLib.Object {
                         target_dev.get_iface (),
                         cancellable)) != 0;
                 }
+            } catch (IOError.CANCELLED e) {
+                throw e;
             } catch (Error e) {
                 debug_log (
                     "Unable to read create_ap interface state through nl80211: " +
@@ -674,6 +755,8 @@ public class HotspotService : GLib.Object {
                 config.connected_clients = yield monitor.query_station_count (
                     target_dev.get_iface (),
                     cancellable);
+            } catch (IOError.CANCELLED e) {
+                throw e;
             } catch (Error e) {
                 debug_log (
                     "Unable to count hotspot clients through nl80211: " +
@@ -720,9 +803,6 @@ public class HotspotService : GLib.Object {
             throw new IOError.NOT_FOUND ("Wi-Fi device not found");
         }
 
-        yield create_or_update_hotspot (ssid, password, security, band, is_hidden, timeout, ap_interface,
-            uplink_interface, cancellable);
-
         string resolved_ap_iface = (ap_interface != ""
             && ap_interface != NetworkInterface.AUTO)
             ? ap_interface : dev.get_iface ();
@@ -731,14 +811,12 @@ public class HotspotService : GLib.Object {
         string resolved_uplink_iface = automatic_uplink
             ? resolve_auto_uplink (resolved_ap_iface)
             : uplink_interface;
-        if (resolved_ap_iface.has_prefix ("-")
-            || !is_valid_interface_name (resolved_ap_iface)) {
+        if (!is_valid_interface_name (resolved_ap_iface)) {
             throw new IOError.INVALID_ARGUMENT (
                 "Invalid AP interface name");
         }
         if (resolved_uplink_iface != NetworkInterface.NONE
-            && (resolved_uplink_iface.has_prefix ("-")
-                || !is_valid_interface_name (resolved_uplink_iface))) {
+            && !is_valid_interface_name (resolved_uplink_iface)) {
             throw new IOError.INVALID_ARGUMENT (
                 "Invalid uplink interface name");
         }
@@ -773,319 +851,370 @@ public class HotspotService : GLib.Object {
                     resolved_ap_iface,
                     resolved_uplink_iface));
         }
+
         if (use_create_ap) {
-            string? resolved_helper = get_hotspot_helper_path ();
-            if (resolved_helper == null) {
-                throw new IOError.NOT_FOUND (
-                    "Hotspot helper executable is unavailable");
-            }
-            string create_ap_bin = resolved_helper;
-            string pidfile = create_ap_runtime_path (
+            return yield start_create_ap_hotspot_async (
+                dev,
+                ssid,
+                password,
+                security,
+                band,
+                is_hidden,
+                timeout,
+                ap_interface,
+                uplink_interface,
                 resolved_ap_iface,
-                HotspotRuntimeFile.PID);
-            string ready_file = create_ap_runtime_path (
-                resolved_ap_iface,
-                HotspotRuntimeFile.READY);
-            string passphrase_file = create_ap_runtime_path (
-                resolved_ap_iface,
-                HotspotRuntimeFile.PASSPHRASE);
-            string log_file = create_ap_log_path (resolved_ap_iface);
+                resolved_uplink_iface,
+                cancellable);
+        }
 
-            string resolved_band = band;
-            var active_ap = dev.get_active_access_point ();
-            uint32 active_frequency_mhz = 0;
-            Nl80211.Band active_band = Nl80211.Band.NONE;
-            if (active_ap != null) {
-                active_frequency_mhz = active_ap.get_frequency ();
-                active_band = Nl80211.frequency_band (
-                    active_frequency_mhz);
-                if (resolved_band == "") {
-                    if (active_band == Nl80211.Band.GHZ_2) {
-                        resolved_band = WifiBand.BAND_2GHZ;
-                    } else if (active_band == Nl80211.Band.GHZ_5) {
-                        resolved_band = WifiBand.BAND_5GHZ;
-                    }
-                }
-                if ((resolved_band == WifiBand.BAND_2GHZ
-                        && active_band == Nl80211.Band.GHZ_5)
-                    || (resolved_band == WifiBand.BAND_5GHZ
-                        && active_band == Nl80211.Band.GHZ_2)) {
-                    throw new IOError.INVALID_ARGUMENT (
-                        ("Selected hotspot band does not match the active " +
-                         "Wi-Fi channel on '%s'.").printf (
-                            resolved_ap_iface));
-                }
-            }
+        return yield start_native_nm_hotspot_async (
+            dev,
+            ssid,
+            password,
+            security,
+            band,
+            is_hidden,
+            timeout,
+            ap_interface,
+            uplink_interface,
+            resolved_ap_iface,
+            cancellable);
+    }
 
-            uint32 channel;
+    private async bool start_create_ap_hotspot_async (
+        NM.DeviceWifi dev,
+        string ssid,
+        string password,
+        string security,
+        string band,
+        bool is_hidden,
+        int timeout,
+        string ap_interface,
+        string uplink_interface,
+        string resolved_ap_iface,
+        string resolved_uplink_iface,
+        Cancellable? cancellable
+    ) throws Error {
+        string? resolved_helper = get_hotspot_helper_path ();
+        if (resolved_helper == null) {
+            throw new IOError.NOT_FOUND (
+                "Hotspot helper executable is unavailable");
+        }
+        string create_ap_bin = resolved_helper;
+        string pidfile = create_ap_runtime_path (
+            resolved_ap_iface,
+            HotspotRuntimeFile.PID);
+        string ready_file = create_ap_runtime_path (
+            resolved_ap_iface,
+            HotspotRuntimeFile.READY);
+        string passphrase_file = create_ap_runtime_path (
+            resolved_ap_iface,
+            HotspotRuntimeFile.PASSPHRASE);
+        string log_file = create_ap_log_path (resolved_ap_iface);
+
+        string resolved_band = band;
+        var active_ap = dev.get_active_access_point ();
+        uint32 active_frequency_mhz = 0;
+        Nl80211.Band active_band = Nl80211.Band.NONE;
+        if (active_ap != null) {
+            active_frequency_mhz = active_ap.get_frequency ();
+            active_band = Nl80211.frequency_band (active_frequency_mhz);
             if (resolved_band == "") {
-                // Auto favors 2.4 GHz for reach and compatibility, then uses
-                // 5 GHz if the current regulatory result offers no safe
-                // 2.4 GHz AP channel.
-                resolved_band = WifiBand.BAND_2GHZ;
-                try {
-                    channel = yield select_regulatory_channel (
-                        resolved_ap_iface,
-                        resolved_band,
-                        active_frequency_mhz,
-                        cancellable);
-                } catch (IOError.NOT_SUPPORTED e) {
+                if (active_band == Nl80211.Band.GHZ_2) {
+                    resolved_band = WifiBand.BAND_2GHZ;
+                } else if (active_band == Nl80211.Band.GHZ_5) {
                     resolved_band = WifiBand.BAND_5GHZ;
-                    channel = yield select_regulatory_channel (
-                        resolved_ap_iface,
-                        resolved_band,
-                        active_frequency_mhz,
-                        cancellable);
                 }
-            } else {
+            }
+            if ((resolved_band == WifiBand.BAND_2GHZ
+                    && active_band == Nl80211.Band.GHZ_5)
+                || (resolved_band == WifiBand.BAND_5GHZ
+                    && active_band == Nl80211.Band.GHZ_2)) {
+                throw new IOError.INVALID_ARGUMENT (
+                    ("Selected hotspot band does not match the active " +
+                     "Wi-Fi channel on '%s'.").printf (resolved_ap_iface));
+            }
+        }
+
+        uint32 channel;
+        if (resolved_band == "") {
+            // Auto favors 2.4 GHz for reach and compatibility, then uses
+            // 5 GHz if the current regulatory result offers no safe
+            // 2.4 GHz AP channel.
+            resolved_band = WifiBand.BAND_2GHZ;
+            try {
+                channel = yield select_regulatory_channel (
+                    resolved_ap_iface,
+                    resolved_band,
+                    active_frequency_mhz,
+                    cancellable);
+            } catch (IOError.NOT_SUPPORTED e) {
+                resolved_band = WifiBand.BAND_5GHZ;
                 channel = yield select_regulatory_channel (
                     resolved_ap_iface,
                     resolved_band,
                     active_frequency_mhz,
                     cancellable);
             }
-            // Stop a previous app-owned instance on this radio before
-            // preparing its deterministic runtime files.
-            try {
-                string previous_pid;
-                if (read_live_create_ap_pid (
-                        pidfile,
-                        out previous_pid)) {
-                    yield stop_create_ap_pid (
-                        create_ap_bin,
-                        previous_pid,
-                        cancellable);
-                    for (int i = 0;
-                         i < Timeouts.HOTSPOT_SHUTDOWN_MAX_POLLS;
-                         i++) {
-                        string ignored_pid;
-                        if (!read_live_create_ap_pid (
-                                pidfile,
-                                out ignored_pid)) {
-                            break;
-                        }
-                        yield Nl80211ApMonitor.async_sleep (
-                            Timeouts.HOTSPOT_SHUTDOWN_POLL_INTERVAL_MS);
-                    }
-                }
-            } catch (Error e) {
-                throw new IOError.FAILED (
-                    "Failed to stop the previous managed hotspot: " +
-                    e.message);
-            }
-
-            string gateway = choose_create_ap_gateway ();
-            try {
-                write_private_file (pidfile, "");
-                write_private_file (ready_file, "");
-                write_private_file (log_file, "");
-                if (security != WifiKeyMgmt.NONE && password != "") {
-                    write_private_file (passphrase_file, password);
-                } else {
-                    remove_runtime_file (passphrase_file);
-                }
-
-                string final_ap_iface = resolved_ap_iface;
-                string final_uplink_iface = resolved_uplink_iface;
-
-                if (final_ap_iface.has_prefix ("-") || !is_valid_interface_name (final_ap_iface)) {
-                    throw new IOError.INVALID_ARGUMENT ("Invalid AP interface name");
-                }
-                if (final_uplink_iface != NetworkInterface.NONE
-                    && (final_uplink_iface.has_prefix ("-")
-                        || !is_valid_interface_name (final_uplink_iface))) {
-                    throw new IOError.INVALID_ARGUMENT ("Invalid uplink interface name");
-                }
-
-                var argv = NmHotspotUtils.build_create_ap_command (
-                    create_ap_bin,
-                    pidfile,
-                    log_file,
-                    ready_file,
-                    gateway,
-                    security != WifiKeyMgmt.NONE && password != ""
-                        ? passphrase_file
-                        : "",
-                    security,
-                    resolved_band,
-                    is_hidden,
-                    (int) channel,
-                    final_ap_iface,
-                    final_uplink_iface,
-                    ssid);
-
-                string[] spawn_args = new string[argv.length + 1];
-                for (int i = 0; i < argv.length; i++) {
-                    spawn_args[i] = argv[i];
-                }
-                spawn_args[argv.length] = null;
-
-                is_hotspot_starting = true;
-                var launcher = new GLib.SubprocessLauncher (GLib.SubprocessFlags.NONE);
-                var proc = launcher.spawnv (spawn_args);
-                yield proc.wait_check_async (cancellable);
-
-                debug_log (
-                    ("Waiting for create_ap on '%s' channel %u with " +
-                     "gateway %s.").printf (
-                        final_ap_iface,
-                        channel,
-                        gateway));
-                yield wait_for_create_ap_ready (
-                    final_ap_iface,
-                    pidfile,
-                    ready_file,
-                    log_file,
-                    cancellable);
-
-                hotspot_idle_minutes = 0;
-                is_hotspot_starting = false;
-                return true;
-            } catch (Error e) {
-                log_error (
-                    "hotspot-service",
-                    "create_ap hotspot creation failed on interface '%s': %s".printf (
-                        resolved_ap_iface,
-                        e.message));
-                string failed_pid;
-                if (read_live_create_ap_pid (
-                        pidfile,
-                        out failed_pid)) {
-                    try {
-                        yield stop_create_ap_pid (
-                            create_ap_bin,
-                            failed_pid,
-                            null);
-                    } catch (Error cleanup_error) {
-                        debug_log (
-                            "Failed to stop the unsuccessful create_ap daemon: " +
-                            cleanup_error.message);
-                    }
-                }
-                remove_runtime_file (passphrase_file);
-                remove_runtime_file (ready_file);
-                remove_runtime_file (pidfile);
-                is_hotspot_starting = false;
-                throw new IOError.FAILED (
-                    "Failed to start create_ap: " + e.message);
-            }
         } else {
-            // Native NM Hotspot (Volatile)
-            if ((dev.get_capabilities () & NM.DeviceWifiCapabilities.AP) == 0) {
-                throw new IOError.NOT_SUPPORTED (
-                    "Selected Wi-Fi device does not support NetworkManager AP mode");
-            }
-            debug_log ("Starting native NM hotspot creation…");
+            channel = yield select_regulatory_channel (
+                resolved_ap_iface,
+                resolved_band,
+                active_frequency_mhz,
+                cancellable);
+        }
 
-            string resolved_nm_band = band;
-            uint32 active_frequency_mhz = 0;
-            Nl80211.Band active_band = Nl80211.Band.NONE;
-            var active_ap = dev.get_active_access_point ();
-            if (active_ap != null) {
-                active_frequency_mhz = active_ap.get_frequency ();
-                active_band = Nl80211.frequency_band (
-                    active_frequency_mhz);
-                if (resolved_nm_band == "") {
-                    if (active_band == Nl80211.Band.GHZ_2) {
-                        resolved_nm_band = WifiBand.BAND_2GHZ;
-                    } else if (active_band == Nl80211.Band.GHZ_5) {
-                        resolved_nm_band = WifiBand.BAND_5GHZ;
+        string gateway = choose_create_ap_gateway ();
+
+        // Persist configuration only after interfaces, band, channel, and
+        // gateway have all passed validation.
+        yield create_or_update_hotspot (
+            ssid, password, security, band, is_hidden, timeout,
+            ap_interface, uplink_interface, cancellable);
+
+        // Stop a previous app-owned instance on this radio before
+        // preparing its deterministic runtime files.
+        try {
+            string previous_pid;
+            if (read_live_create_ap_pid (pidfile, out previous_pid)) {
+                yield stop_create_ap_pid (create_ap_bin, previous_pid, cancellable);
+                for (int i = 0; i < Timeouts.HOTSPOT_SHUTDOWN_MAX_POLLS; i++) {
+                    string ignored_pid;
+                    if (!read_live_create_ap_pid (pidfile, out ignored_pid)) {
+                        break;
                     }
+                    yield Nl80211ApMonitor.async_sleep (
+                        Timeouts.HOTSPOT_SHUTDOWN_POLL_INTERVAL_MS,
+                        cancellable);
                 }
             }
+        } catch (IOError.CANCELLED e) {
+            throw e;
+        } catch (Error e) {
+            throw new IOError.FAILED (
+                "Failed to stop the previous managed hotspot: " + e.message);
+        }
 
-            uint32 channel = 0;
-            if (resolved_nm_band != "") {
+        is_hotspot_starting = true;
+        try {
+            write_private_file (pidfile, "");
+            write_private_file (ready_file, "");
+            write_private_file (log_file, "");
+            if (security != WifiKeyMgmt.NONE && password != "") {
+                write_private_file (passphrase_file, password);
+            } else {
+                remove_runtime_file (passphrase_file);
+            }
+
+            var argv = NmHotspotUtils.build_create_ap_command (
+                create_ap_bin,
+                pidfile,
+                log_file,
+                ready_file,
+                gateway,
+                security != WifiKeyMgmt.NONE && password != ""
+                    ? passphrase_file
+                    : "",
+                security,
+                resolved_band,
+                is_hidden,
+                (int) channel,
+                resolved_ap_iface,
+                resolved_uplink_iface,
+                ssid);
+
+            string[] spawn_args = new string[argv.length + 1];
+            for (int i = 0; i < argv.length; i++) {
+                spawn_args[i] = argv[i];
+            }
+            spawn_args[argv.length] = null;
+
+            var launcher = new GLib.SubprocessLauncher (GLib.SubprocessFlags.NONE);
+            var proc = launcher.spawnv (spawn_args);
+            yield wait_subprocess_with_timeout_async (
+                proc,
+                Timeouts.HOTSPOT_HELPER_COMMAND_TIMEOUT_MS,
+                cancellable);
+
+            debug_log (
+                ("Waiting for create_ap on '%s' channel %u with " +
+                 "gateway %s.").printf (resolved_ap_iface, channel, gateway));
+            yield wait_for_create_ap_ready (
+                resolved_ap_iface,
+                pidfile,
+                ready_file,
+                log_file,
+                cancellable);
+
+            hotspot_idle_minutes = 0;
+            return true;
+        } catch (Error e) {
+            log_error (
+                "hotspot-service",
+                "create_ap hotspot creation failed on interface '%s': %s".printf (
+                    resolved_ap_iface,
+                    e.message));
+            string failed_pid;
+            if (read_live_create_ap_pid (pidfile, out failed_pid)) {
                 try {
-                    channel = yield select_regulatory_channel (
-                        resolved_ap_iface,
-                        resolved_nm_band,
-                        active_frequency_mhz,
+                    yield stop_create_ap_pid (create_ap_bin, failed_pid, null);
+                } catch (Error cleanup_error) {
+                    debug_log (
+                        "Failed to stop the unsuccessful create_ap daemon: " +
+                        cleanup_error.message);
+                }
+            }
+            remove_runtime_file (passphrase_file);
+            remove_runtime_file (ready_file);
+            remove_runtime_file (pidfile);
+            if (e is IOError.CANCELLED) {
+                throw e;
+            }
+            throw new IOError.FAILED ("Failed to start create_ap: " + e.message);
+        } finally {
+            is_hotspot_starting = false;
+        }
+    }
+
+    private async bool start_native_nm_hotspot_async (
+        NM.DeviceWifi dev,
+        string ssid,
+        string password,
+        string security,
+        string band,
+        bool is_hidden,
+        int timeout,
+        string ap_interface,
+        string uplink_interface,
+        string resolved_ap_iface,
+        Cancellable? cancellable
+    ) throws Error {
+        var client = nm_client;
+
+        if ((dev.get_capabilities () & NM.DeviceWifiCapabilities.AP) == 0) {
+            throw new IOError.NOT_SUPPORTED (
+                "Selected Wi-Fi device does not support NetworkManager AP mode");
+        }
+        debug_log ("Starting native NM hotspot creation…");
+
+        string resolved_nm_band = band;
+        uint32 active_frequency_mhz = 0;
+        Nl80211.Band active_band = Nl80211.Band.NONE;
+        var active_ap = dev.get_active_access_point ();
+        if (active_ap != null) {
+            active_frequency_mhz = active_ap.get_frequency ();
+            active_band = Nl80211.frequency_band (active_frequency_mhz);
+            if (resolved_nm_band == "") {
+                if (active_band == Nl80211.Band.GHZ_2) {
+                    resolved_nm_band = WifiBand.BAND_2GHZ;
+                } else if (active_band == Nl80211.Band.GHZ_5) {
+                    resolved_nm_band = WifiBand.BAND_5GHZ;
+                }
+            }
+        }
+
+        uint32 channel = 0;
+        if (resolved_nm_band != "") {
+            try {
+                channel = yield select_regulatory_channel (
+                    resolved_ap_iface,
+                    resolved_nm_band,
+                    active_frequency_mhz,
+                    cancellable);
+            } catch (IOError.CANCELLED e) {
+                throw e;
+            } catch (Error e) {
+                // NetworkManager and the kernel still enforce the current
+                // regulatory result. Leaving channel 0 delegates legal
+                // automatic selection instead of reviving a fixed default.
+                debug_log (
+                    "Regulatory channel query failed; delegating channel " +
+                    "selection to NetworkManager: " + e.message);
+            }
+        }
+
+        yield create_or_update_hotspot (
+            ssid, password, security, band, is_hidden, timeout,
+            ap_interface, uplink_interface, cancellable);
+
+        var connections = client.get_connections ();
+        foreach (var conn_check in connections) {
+            if (conn_check is NM.RemoteConnection &&
+                NmHotspotUtils.is_owned_connection (conn_check, ssid)) {
+                try {
+                    debug_log (
+                        "Deleting previous managed hotspot connection: " +
+                        redact_uuid (conn_check.get_uuid ()));
+                    yield ((NM.RemoteConnection) conn_check).delete_async (
                         cancellable);
                 } catch (IOError.CANCELLED e) {
                     throw e;
                 } catch (Error e) {
-                    // NetworkManager and the kernel still enforce the current
-                    // regulatory result. Leaving channel 0 delegates legal
-                    // automatic selection instead of reviving a fixed default.
                     debug_log (
-                        "Regulatory channel query failed; delegating channel " +
-                        "selection to NetworkManager: " + e.message);
+                        "Failed to delete previous hotspot connection: " +
+                        e.message);
                 }
             }
+        }
 
-            var connections = client.get_connections ();
-            foreach (var conn_check in connections) {
-                if (conn_check is NM.RemoteConnection &&
-                    NmHotspotUtils.is_owned_connection (conn_check, ssid)) {
-                    try {
-                        debug_log (
-                            "Deleting previous managed hotspot connection: " +
-                            conn_check.get_id ());
-                        yield ((NM.RemoteConnection) conn_check).delete_async (
-                            cancellable);
-                    } catch (Error e) {
-                        debug_log (
-                            "Failed to delete previous hotspot connection: " +
-                            e.message);
-                    }
-                }
-            }
+        // Wait a moment for NM to process the deletion
+        yield Nl80211ApMonitor.async_sleep (
+            Timeouts.AP_MONITOR_POLL_INTERVAL_MS,
+            cancellable);
 
-            // Wait a moment for NM to process the deletion
-            yield Nl80211ApMonitor.async_sleep (Timeouts.AP_MONITOR_POLL_INTERVAL_MS);
+        debug_log ("Creating new volatile connection for " + redact_ssid (ssid));
+        var new_conn = NmHotspotUtils.create_connection (
+            ssid,
+            password,
+            security,
+            resolved_nm_band,
+            is_hidden,
+            dev.get_iface (),
+            channel);
 
-            debug_log ("Creating new volatile connection for " + ssid);
-            var new_conn = NmHotspotUtils.create_connection (
-                ssid,
-                password,
-                security,
-                resolved_nm_band,
-                is_hidden,
-                dev.get_iface (),
-                channel);
-
-            NM.RemoteConnection? remote_conn = null;
+        NM.RemoteConnection? remote_conn = null;
+        try {
+            debug_log ("Adding connection…");
+            remote_conn = yield client.add_connection_async (
+                new_conn,
+                false,
+                cancellable);
+            debug_log ("Connection added successfully. Activating…");
             try {
-                debug_log ("Adding connection…");
-                remote_conn = yield client.add_connection_async (
-                    new_conn,
-                    false,
-                    cancellable);
-                debug_log ("Connection added successfully. Activating…");
-                try {
-                    yield client.activate_connection_async (remote_conn, dev, null, cancellable);
-                    debug_log ("Connection activated successfully.");
-                } catch (Error act_err) {
-                    debug_log ("Activation reported error, polling AP state: " + act_err.message);
-                    if (yield monitor.wait_until_ap_active (
-                            dev.get_iface (),
-                            Timeouts.AP_ACTIVATION_TIMEOUT_MS,
-                            cancellable)) {
-                        debug_log ("Interface reached AP mode despite activation error; treating as success.");
-                    } else {
-                        throw act_err;
-                    }
+                yield client.activate_connection_async (remote_conn, dev, null, cancellable);
+                debug_log ("Connection activated successfully.");
+            } catch (IOError.CANCELLED act_cancel) {
+                throw act_cancel;
+            } catch (Error act_err) {
+                debug_log ("Activation reported error, polling AP state: " + act_err.message);
+                if (yield monitor.wait_until_ap_active (
+                        dev.get_iface (),
+                        Timeouts.AP_ACTIVATION_TIMEOUT_MS,
+                        cancellable)) {
+                    debug_log ("Interface reached AP mode despite activation error; treating as success.");
+                } else {
+                    throw act_err;
                 }
-                hotspot_idle_minutes = 0;
-                return true;
-            } catch (Error e) {
-                log_error (
-                    "hotspot-service",
-                    "NetworkManager fallback hotspot creation failed on interface '%s': %s".printf (
-                        resolved_ap_iface,
-                        e.message));
-                if (remote_conn != null) {
-                    try {
-                        yield remote_conn.delete_async (null);
-                    } catch (Error cleanup_error) {
-                        debug_log (
-                            "Failed to clean up inactive hotspot profile: " +
-                            cleanup_error.message);
-                    }
-                }
-                throw e;
             }
+            hotspot_idle_minutes = 0;
+            return true;
+        } catch (Error e) {
+            log_error (
+                "hotspot-service",
+                "NetworkManager fallback hotspot creation failed on interface '%s': %s".printf (
+                    resolved_ap_iface,
+                    e.message));
+            if (remote_conn != null) {
+                try {
+                    yield remote_conn.delete_async (null);
+                } catch (Error cleanup_error) {
+                    debug_log (
+                        "Failed to clean up inactive hotspot profile: " +
+                        cleanup_error.message);
+                }
+            }
+            throw e;
         }
     }
 
@@ -1167,19 +1296,22 @@ public class HotspotService : GLib.Object {
                             break;
                         }
                         yield Nl80211ApMonitor.async_sleep (
-                            Timeouts.HOTSPOT_SHUTDOWN_POLL_INTERVAL_MS);
+                            Timeouts.HOTSPOT_SHUTDOWN_POLL_INTERVAL_MS,
+                            cancellable);
                     }
                     remove_runtime_file (passphrase_file);
                     remove_runtime_file (ready_file);
                     remove_runtime_file (pidfile);
-                    is_hotspot_stopping = false;
                     hotspot_idle_minutes = 0;
                     return true;
+                } catch (IOError.CANCELLED e) {
+                    throw e;
                 } catch (Error e) {
-                    is_hotspot_stopping = false;
                     throw new IOError.FAILED (
                         "Failed to stop managed create_ap hotspot: " +
                         e.message);
+                } finally {
+                    is_hotspot_stopping = false;
                 }
             }
         }
@@ -1201,8 +1333,10 @@ public class HotspotService : GLib.Object {
                         create_ap_process_pattern (dev.get_iface ())
                     };
                     var proc = new GLib.Subprocess.newv (pgrep_argv, GLib.SubprocessFlags.STDOUT_PIPE);
-                    string? stdout_content;
-                    yield proc.communicate_utf8_async (null, cancellable, out stdout_content, null);
+                    string? stdout_content = yield communicate_subprocess_with_timeout_async (
+                        proc,
+                        Timeouts.HOTSPOT_PGREP_TIMEOUT_MS,
+                        cancellable);
 
                     if (stdout_content != null && stdout_content.strip () != "") {
                         is_hotspot_stopping = true;
@@ -1221,19 +1355,25 @@ public class HotspotService : GLib.Object {
                              i < Timeouts.HOTSPOT_SHUTDOWN_MAX_POLLS;
                              i++) {
                             var poll_proc = new GLib.Subprocess.newv (pgrep_argv, GLib.SubprocessFlags.STDOUT_PIPE);
-                            string? poll_stdout;
-                            yield poll_proc.communicate_utf8_async (null, cancellable, out poll_stdout, null);
+                            string? poll_stdout = yield communicate_subprocess_with_timeout_async (
+                                poll_proc,
+                                Timeouts.HOTSPOT_PGREP_TIMEOUT_MS,
+                                cancellable);
 
                             if (poll_stdout == null || poll_stdout.strip () == "") {
                                 break;
                             }
-                            yield Nl80211ApMonitor.async_sleep (Timeouts.AP_MONITOR_POLL_INTERVAL_MS);
+                            yield Nl80211ApMonitor.async_sleep (
+                                Timeouts.AP_MONITOR_POLL_INTERVAL_MS,
+                                cancellable);
                         }
-                        is_hotspot_stopping = false;
                     }
+                } catch (IOError.CANCELLED e) {
+                    throw e;
                 } catch (Error e) {
-                    is_hotspot_stopping = false;
                     throw new IOError.FAILED ("Failed to stop create_ap: " + e.message);
+                } finally {
+                    is_hotspot_stopping = false;
                 }
             }
         } else {
@@ -1299,13 +1439,17 @@ public class HotspotService : GLib.Object {
                         "-f",
                         create_ap_process_pattern (target_dev.get_iface ())
                     };
-                    int exit_status;
-                    string stdout_content;
-                    if (Process.spawn_sync (null, argv, null, SpawnFlags.SEARCH_PATH, null, out stdout_content, null,
-                        out exit_status)) {
-                        if (exit_status == 0 && stdout_content.strip () != "") {
-                            is_running = true;
-                        }
+                    var proc = new GLib.Subprocess.newv (
+                        argv,
+                        GLib.SubprocessFlags.STDOUT_PIPE);
+                    string? stdout_content = yield communicate_subprocess_with_timeout_async (
+                        proc,
+                        Timeouts.HOTSPOT_PGREP_TIMEOUT_MS,
+                        null);
+                    if (proc.get_successful ()
+                        && stdout_content != null
+                        && stdout_content.strip () != "") {
+                        is_running = true;
                     }
                 }
             } catch (Error e) {

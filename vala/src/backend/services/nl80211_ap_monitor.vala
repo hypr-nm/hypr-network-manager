@@ -18,18 +18,128 @@
 using Constants;
 using GLib;
 
+public delegate void Nl80211WorkFunc ();
+
+private class Nl80211WorkItem {
+    public Nl80211WorkFunc work;
+    public SourceFunc resume;
+    public MainContext caller_context;
+
+    public Nl80211WorkItem (
+        owned Nl80211WorkFunc work,
+        owned SourceFunc resume,
+        MainContext caller_context
+    ) {
+        this.work = (owned) work;
+        this.resume = (owned) resume;
+        this.caller_context = caller_context;
+    }
+}
+
 public class Nl80211ApMonitor : GLib.Object {
     private enum Query {
         ACTIVE,
         STATION_COUNT
     }
 
-    public static async void async_sleep (uint ms) {
-        Timeout.add (ms, () => {
-            async_sleep.callback ();
+    private const int WORKER_POOL_MAX_THREADS = 2;
+    private static ThreadPool<Nl80211WorkItem>? work_pool = null;
+    private static Mutex work_pool_mutex = Mutex ();
+
+    private static unowned ThreadPool<Nl80211WorkItem> get_work_pool () throws ThreadError {
+        work_pool_mutex.lock ();
+        try {
+            if (work_pool == null) {
+                work_pool = new ThreadPool<Nl80211WorkItem>.with_owned_data ((item) => {
+                    try {
+                        item.work ();
+                    } finally {
+                        item.caller_context.invoke ((owned) item.resume);
+                    }
+                }, WORKER_POOL_MAX_THREADS, false);
+            }
+            return work_pool;
+        } finally {
+            work_pool_mutex.unlock ();
+        }
+    }
+
+    public static async void run_in_worker (
+        owned Nl80211WorkFunc work,
+        Cancellable? cancellable = null
+    ) throws Error {
+        if (cancellable != null && cancellable.is_cancelled ()) {
+            throw new IOError.CANCELLED ("nl80211 query was cancelled");
+        }
+
+        MainContext caller_context = MainContext.ref_thread_default ();
+        var item = new Nl80211WorkItem ((owned) work, run_in_worker.callback, caller_context);
+        get_work_pool ().add ((owned) item);
+        yield;
+
+        if (cancellable != null && cancellable.is_cancelled ()) {
+            throw new IOError.CANCELLED ("nl80211 query was cancelled");
+        }
+    }
+
+    public static async void async_sleep (
+        uint ms,
+        Cancellable? cancellable = null
+    ) throws IOError {
+        if (cancellable != null && cancellable.is_cancelled ()) {
+            throw new IOError.CANCELLED ("Sleep was cancelled");
+        }
+
+        bool finished = false;
+        uint timeout_id = 0;
+        ulong cancel_id = 0;
+        MainContext caller_context = MainContext.ref_thread_default ();
+        SourceFunc resume = async_sleep.callback;
+
+        timeout_id = Timeout.add (ms, () => {
+            timeout_id = 0;
+            if (finished) {
+                return false;
+            }
+            finished = true;
+            if (cancellable != null && cancel_id != 0) {
+                cancellable.disconnect (cancel_id);
+                cancel_id = 0;
+            }
+            resume ();
             return false;
         });
+
+        if (cancellable != null) {
+            cancel_id = cancellable.connect (() => {
+                if (finished) {
+                    return;
+                }
+                finished = true;
+                if (timeout_id != 0) {
+                    Source.remove (timeout_id);
+                    timeout_id = 0;
+                }
+                caller_context.invoke (() => {
+                    resume ();
+                    return false;
+                });
+            });
+        }
+
         yield;
+
+        if (cancellable != null && cancel_id != 0) {
+            cancellable.disconnect (cancel_id);
+            cancel_id = 0;
+        }
+        if (timeout_id != 0) {
+            Source.remove (timeout_id);
+            timeout_id = 0;
+        }
+        if (cancellable != null && cancellable.is_cancelled ()) {
+            throw new IOError.CANCELLED ("Sleep was cancelled");
+        }
     }
 
     public async int query_active (string iface, Cancellable? cancellable = null) throws Error {
@@ -51,27 +161,14 @@ public class Nl80211ApMonitor : GLib.Object {
 
         int result = -1;
         int value = 0;
-        SourceFunc resume = run_query.callback;
-        MainContext caller_context = MainContext.ref_thread_default ();
-
-        new Thread<void*> ("nl80211-ap-query", () => {
-            try {
-                if (query == Query.ACTIVE) {
-                    result = Nl80211.ap_active_by_iface (iface, out value);
-                } else {
-                    result = Nl80211.ap_station_count_by_iface (iface, out value);
-                }
-            } finally {
-                caller_context.invoke ((owned) resume);
+        yield run_in_worker (() => {
+            if (query == Query.ACTIVE) {
+                result = Nl80211.ap_active_by_iface (iface, out value);
+            } else {
+                result = Nl80211.ap_station_count_by_iface (iface, out value);
             }
-            return null;
-        });
+        }, cancellable);
 
-        yield;
-
-        if (cancellable != null && cancellable.is_cancelled ()) {
-            throw new IOError.CANCELLED ("nl80211 AP query was cancelled");
-        }
         if (result != 0) {
             throw new IOError.FAILED (
                 "nl80211 AP query failed for interface '%s'".printf (iface));
@@ -101,7 +198,7 @@ public class Nl80211ApMonitor : GLib.Object {
                 log_debug ("nl80211-ap-monitor", "AP-state query failed: " + e.message);
             }
 
-            yield async_sleep (STEP);
+            yield async_sleep (STEP, cancellable);
             elapsed += STEP;
         }
         return false;
