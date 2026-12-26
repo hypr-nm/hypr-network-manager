@@ -122,22 +122,50 @@ run_as_target_user() {
   exit 1
 }
 
+validate_build_dir_path() {
+  local candidate="$1"
+  local resolved_root resolved_candidate
+  resolved_root="$(realpath -m "$PROJECT_ROOT")"
+  resolved_candidate="$(realpath -m "$candidate")"
+
+  if [[ -z "$resolved_candidate" || "$resolved_candidate" == "/" || "$resolved_candidate" == "$resolved_root" ]]; then
+    printf '[install] refusing unsafe BUILD_DIR path: %s\n' "$candidate" >&2
+    exit 1
+  fi
+  if [[ "$resolved_candidate" != "$resolved_root"/* ]]; then
+    printf '[install] refusing BUILD_DIR outside project root: %s\n' "$candidate" >&2
+    exit 1
+  fi
+  BUILD_DIR_PATH="$resolved_candidate"
+}
+
 configure_build() {
   local target_user current_user
+  local extra_meson_args=()
 
   BUILD_DIR_PATH="$(nm_resolve_path_against_root "$PROJECT_ROOT" "$BUILD_DIR")"
+  validate_build_dir_path "$BUILD_DIR_PATH"
+
+  if [[ "$INSTALL_SCOPE" == "system" ]]; then
+    if [[ "$INSTALL_PREFIX" == "/usr/local" ]]; then
+      # polkitd ignores /usr/local/share/polkit-1; install polkit files where polkitd loads them.
+      extra_meson_args+=(-Dpolkit-dir=/usr/share/polkit-1)
+    fi
+  else
+    extra_meson_args+=(-Dinstall-polkit=false)
+  fi
 
   if [[ -d "$BUILD_DIR_PATH" ]]; then
     log "Cleaning existing Meson build dir: $BUILD_DIR_PATH"
     if [[ "$INSTALL_SCOPE" == "system" ]]; then
-      run_with_privilege rm -rf "$BUILD_DIR_PATH"
+      run_with_privilege rm -rf -- "$BUILD_DIR_PATH"
     else
       target_user="$(resolve_target_user)"
       current_user="$(id -un)"
       if [[ "$target_user" == "$current_user" ]]; then
-        rm -rf "$BUILD_DIR_PATH"
+        rm -rf -- "$BUILD_DIR_PATH"
       else
-        run_with_privilege rm -rf "$BUILD_DIR_PATH"
+        run_with_privilege rm -rf -- "$BUILD_DIR_PATH"
       fi
     fi
   else
@@ -145,17 +173,20 @@ configure_build() {
   fi
 
   if [[ "$INSTALL_SCOPE" == "system" ]]; then
-    nm_meson_setup "$PROJECT_ROOT" "$BUILD_DIR_PATH" "$BUILD_TYPE" "$STRIP_BIN" "$INSTALL_PREFIX"
+    nm_meson_setup "$PROJECT_ROOT" "$BUILD_DIR_PATH" "$BUILD_TYPE" "$STRIP_BIN" "$INSTALL_PREFIX" \
+      "${extra_meson_args[@]}"
     return
   fi
 
   target_user="$(resolve_target_user)"
   current_user="$(id -un)"
   if [[ "$target_user" == "$current_user" ]]; then
-    nm_meson_setup "$PROJECT_ROOT" "$BUILD_DIR_PATH" "$BUILD_TYPE" "$STRIP_BIN" "$INSTALL_PREFIX"
+    nm_meson_setup "$PROJECT_ROOT" "$BUILD_DIR_PATH" "$BUILD_TYPE" "$STRIP_BIN" "$INSTALL_PREFIX" \
+      "${extra_meson_args[@]}"
   else
     run_as_target_user meson setup "$BUILD_DIR_PATH" "$PROJECT_ROOT" \
-      --buildtype="$BUILD_TYPE" -Dstrip="$STRIP_BIN" --prefix "$INSTALL_PREFIX"
+      --buildtype="$BUILD_TYPE" -Dstrip="$STRIP_BIN" --prefix "$INSTALL_PREFIX" \
+      "${extra_meson_args[@]}"
   fi
 }
 

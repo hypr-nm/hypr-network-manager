@@ -76,10 +76,14 @@ nm_meson_setup() {
   local build_type="$3"
   local strip_bin="$4"
   local install_prefix="${5:-}"
+  shift 5 || true
   local setup_args=(--buildtype="$build_type" -Dstrip="$strip_bin")
 
   if [[ -n "$install_prefix" ]]; then
     setup_args+=(--prefix "$install_prefix")
+  fi
+  if [[ $# -gt 0 ]]; then
+    setup_args+=("$@")
   fi
 
   if [[ -d "$build_dir_path" ]]; then
