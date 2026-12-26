@@ -60,31 +60,53 @@ private static void remove_temp_config_path (string path) {
 
 private static GLib.Error? save_sync (HotspotConfig config) {
     GLib.Error? failure = null;
+    bool timed_out = false;
     var loop = new MainLoop ();
+    uint timeout_id = Timeout.add (2000, () => {
+        timed_out = true;
+        loop.quit ();
+        return Source.REMOVE;
+    });
     HotspotConfigStorage.save.begin (config, null, (obj, res) => {
         try {
             HotspotConfigStorage.save.end (res);
         } catch (GLib.Error e) {
             failure = e;
         }
+        if (timeout_id != 0) {
+            Source.remove (timeout_id);
+            timeout_id = 0;
+        }
         loop.quit ();
     });
     loop.run ();
+    assert (!timed_out);
     return failure;
 }
 
 private static GLib.Error? load_sync (HotspotConfig config) {
     GLib.Error? failure = null;
+    bool timed_out = false;
     var loop = new MainLoop ();
+    uint timeout_id = Timeout.add (2000, () => {
+        timed_out = true;
+        loop.quit ();
+        return Source.REMOVE;
+    });
     HotspotConfigStorage.load.begin (config, null, (obj, res) => {
         try {
             HotspotConfigStorage.load.end (res);
         } catch (GLib.Error e) {
             failure = e;
         }
+        if (timeout_id != 0) {
+            Source.remove (timeout_id);
+            timeout_id = 0;
+        }
         loop.quit ();
     });
     loop.run ();
+    assert (!timed_out);
     return failure;
 }
 
