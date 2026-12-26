@@ -40,6 +40,25 @@ public class WifiScannerService : GLib.Object {
         this.client = client;
     }
 
+    private static string logical_group_key (WifiNetwork net) {
+        if (net.is_hidden) {
+            string bssid = net.bssid != null ? net.bssid.strip ().down () : "";
+            string id_part = bssid != "" ? bssid : net.ap_path;
+            string sec = "open";
+            if (net.security != null && net.security.is_secured) {
+                if (net.security.is_enterprise) {
+                    sec = "eap";
+                } else if (net.security.supports_sae) {
+                    sec = "sae";
+                } else {
+                    sec = "wpa";
+                }
+            }
+            return "hidden:" + id_part + ":" + sec;
+        }
+        return net.network_key;
+    }
+
     private List<OwnedHotspotScanIdentity> active_hotspot_identities (
         HotspotConfig? configured_hotspot
     ) {
@@ -348,8 +367,8 @@ public class WifiScannerService : GLib.Object {
                     security = caps
                 };
 
-                string network_key = net.network_key;
-                string per_device_key = network_key + "\x1f" + net.device_path;
+                string logical_key = logical_group_key (net);
+                string per_device_key = logical_key + "\x1f" + net.device_path;
 
                 // Keep the best AP for this network on each radio. Cross-radio
                 // candidates are retained for the row's explicit radio picker.
@@ -365,61 +384,40 @@ public class WifiScannerService : GLib.Object {
         string candidate_key;
         WifiNetwork candidate;
         while (candidate_iter.next (out candidate_key, out candidate)) {
-            string network_key = candidate.network_key;
-            var group = candidate_groups.lookup (network_key);
+            string logical_key = logical_group_key (candidate);
+            var group = candidate_groups.lookup (logical_key);
             if (group == null) {
                 group = new WifiNetworkCandidateGroup ();
-                candidate_groups.insert (network_key, group);
+                candidate_groups.insert (logical_key, group);
             }
             group.candidates.append (candidate);
         }
 
         var networks_map = new HashTable<string, WifiNetwork> (str_hash, str_equal);
+        var visible_bssids = new GenericSet<string> (str_hash, str_equal);
         var group_iter = HashTableIter<string, WifiNetworkCandidateGroup> (candidate_groups);
         string group_key;
         WifiNetworkCandidateGroup group;
         while (group_iter.next (out group_key, out group)) {
-            networks_map.insert (group_key, build_group_network (group));
+            var grouped = build_group_network (group);
+            networks_map.insert (group_key, grouped);
+            if (!grouped.is_hidden && grouped.bssid != null && grouped.bssid.strip () != "") {
+                visible_bssids.add (grouped.bssid.strip ().down ());
+            }
         }
 
-        // collapse entries that point to the same BSSID so hidden placeholders
-        // do not appear alongside the actual connected network for the same AP.
+        // Suppress hidden placeholders when a visible SSID already exists for
+        // the same BSSID, without merging distinct visible SSIDs sharing a BSSID.
         var deduped_map = new HashTable<string, WifiNetwork> (str_hash, str_equal);
         var iter = HashTableIter<string, WifiNetwork> (networks_map);
         string k;
         WifiNetwork v;
         while (iter.next (out k, out v)) {
-            string bssid = v.bssid != null ? v.bssid : "";
-            string dedupe_key = bssid.strip ().down ();
-            if (dedupe_key == "") {
-                dedupe_key = "key:" + k;
-            }
-
-            if (!deduped_map.contains (dedupe_key)) {
-                deduped_map.insert (dedupe_key, v);
+            string norm_bssid = v.bssid != null ? v.bssid.strip ().down () : "";
+            if (v.is_hidden && norm_bssid != "" && visible_bssids.contains (norm_bssid)) {
                 continue;
             }
-
-            var existing = deduped_map.get (dedupe_key);
-            bool replace = false;
-
-            if (v.connected && !existing.connected) {
-                replace = true;
-            } else if (v.connected == existing.connected) {
-                if (!v.is_hidden && existing.is_hidden) {
-                    replace = true;
-                } else if (v.is_hidden == existing.is_hidden) {
-                    if (v.saved && !existing.saved) {
-                        replace = true;
-                    } else if (v.saved == existing.saved && v.signal > existing.signal) {
-                        replace = true;
-                    }
-                }
-            }
-
-            if (replace) {
-                deduped_map.insert (dedupe_key, v);
-            }
+            deduped_map.insert (k, v);
         }
 
         var networks_list = new List<WifiNetwork> ();

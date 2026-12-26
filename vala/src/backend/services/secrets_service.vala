@@ -43,28 +43,48 @@ public class SecretsService : GLib.Object {
         }
 
         if (conn is NM.RemoteConnection) {
-            string? last_error = null;
-
-            try {
-                string? found = yield read_remote_secret (
-                    (NM.RemoteConnection) conn, "802-1x", "password", cancellable);
-                if (found != null) {
-                    return found;
-                }
-            } catch (Error e) {
-                last_error = e.message;
-                log_debug ("secrets-service", "unable to read 802-1x secrets: " + e.message);
+            if (cancellable != null && cancellable.is_cancelled ()) {
+                read_failure = "Operation was cancelled";
+                return null;
             }
 
-            try {
-                string? found = yield read_remote_secret (
-                    (NM.RemoteConnection) conn, NM.SettingWirelessSecurity.SETTING_NAME, "psk", cancellable);
-                if (found != null) {
-                    return found;
+            bool is_enterprise = s_8021x != null
+                || (s_sec != null && s_sec.key_mgmt == WifiKeyMgmt.WPA_EAP);
+            bool has_wireless_sec = s_sec != null && s_sec.key_mgmt != WifiKeyMgmt.WPA_EAP;
+            bool probe_8021x = is_enterprise || (!has_wireless_sec && s_sec == null);
+            bool probe_psk = has_wireless_sec || (!is_enterprise && s_sec == null);
+            string? last_error = null;
+
+            if (probe_8021x) {
+                try {
+                    string? found = yield read_remote_secret (
+                        (NM.RemoteConnection) conn, "802-1x", "password", cancellable);
+                    if (found != null) {
+                        return found;
+                    }
+                } catch (IOError.CANCELLED e) {
+                    read_failure = e.message;
+                    return null;
+                } catch (Error e) {
+                    last_error = e.message;
+                    log_debug ("secrets-service", "unable to read 802-1x secrets: " + e.message);
                 }
-            } catch (Error e) {
-                last_error = e.message;
-                log_debug ("secrets-service", "unable to read wireless secrets: " + e.message);
+            }
+
+            if (probe_psk) {
+                try {
+                    string? found = yield read_remote_secret (
+                        (NM.RemoteConnection) conn, NM.SettingWirelessSecurity.SETTING_NAME, "psk", cancellable);
+                    if (found != null) {
+                        return found;
+                    }
+                } catch (IOError.CANCELLED e) {
+                    read_failure = e.message;
+                    return null;
+                } catch (Error e) {
+                    last_error = e.message;
+                    log_debug ("secrets-service", "unable to read wireless secrets: " + e.message);
+                }
             }
 
             read_failure = last_error;
