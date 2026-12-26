@@ -2,9 +2,9 @@ name: Linting
 
 on:
   push:
-    branches: [ main ]
+    branches: [ dev, master, main ]
   pull_request:
-    branches: [ main ]
+    branches: [ dev, master, main ]
   workflow_dispatch:
 
 concurrency:
@@ -37,7 +37,7 @@ jobs:
           sudo apt-get install -y shellcheck
 
       - name: Shell syntax check
-        run: bash -n scripts/*.sh scripts/lib/*.sh
+        run: bash -n scripts/*.sh scripts/lib/*.sh scripts/hypr-create-ap/hypr-create-ap setup.sh vala/tests/*.sh
 
       - name: Shell lint
-        run: shellcheck scripts/*.sh scripts/lib/*.sh
+        run: shellcheck scripts/*.sh scripts/lib/*.sh setup.sh vala/tests/*.sh

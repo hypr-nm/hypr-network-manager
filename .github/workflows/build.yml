@@ -4,7 +4,12 @@ on:
   push:
     paths:
       - 'vala/**'
+      - 'scripts/**'
+      - 'dotfiles/**'
+      - 'packaging/**'
+      - 'po/**'
       - 'meson.build'
+      - 'meson_options.txt'
       - '.github/workflows/build.yml'
   pull_request:
 
@@ -31,7 +36,12 @@ jobs:
           filters: |
             build:
               - 'vala/**'
+              - 'scripts/**'
+              - 'dotfiles/**'
+              - 'packaging/**'
+              - 'po/**'
               - 'meson.build'
+              - 'meson_options.txt'
               - '.github/workflows/build.yml'
 
   build:
