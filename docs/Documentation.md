@@ -110,22 +110,22 @@ INSTALL_SCOPE=user bash <(curl -sSfL https://raw.githubusercontent.com/hypr-nm/h
 
 #### Build
 
-* `meson`, `ninja`, `vala`, `pkg-config`
+* `meson`, `ninja`, `vala`, `gcc` (or compatible C compiler), `gettext`, `pkg-config`
 * `gtk4` (>= 4.12), `gtk4-layer-shell`, `json-glib`, `libsecret`, `libnm` (>= 1.16)
 * `libnl-3` and `libnl-genl-3`
 
 #### Runtime
 
 * `gtk4`, `gtk4-layer-shell`, `json-glib`, `libsecret`, `networkmanager`, `libnl-3`, `libnl-genl-3`
-* `polkit` (allows passwordless hotspot operations for `wheel`/`sudo` users)
+* `polkit` (authorizes `hypr-hotspot-helper` passwordlessly for `wheel`/`sudo` users on system installs)
 
 #### Optional Runtime (Wi-Fi Hotspot Internet Sharing)
 
-To enable internet sharing via the vendored `create_ap` script, the following are required:
+To enable internet sharing via `hypr-hotspot-helper` and the vendored `hypr-create-ap` script, the following are required:
 
 * `hostapd`, `dnsmasq`, `iptables`, `iproute2`, `iw`, `util-linux`
 
-If these optional tools are not present, hotspot functionality falls back to NetworkManager's built-in hotspot manager.
+If these optional tools are not present, hotspot functionality falls back to NetworkManager's built-in hotspot manager. On systems running `firewalld`, the hotspot AP interface or subnet must allow DHCP (`67/udp`), DNS (`5353/udp`, `5353/tcp`), and forwarding in `firewalld` for clients to reach the internet.
 
 The install script auto-installs dependencies when supported package managers are available.
 
