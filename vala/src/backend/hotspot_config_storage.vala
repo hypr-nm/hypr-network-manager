@@ -144,12 +144,97 @@ public class HotspotConfigStorage : GLib.Object {
         if (encoded_password == "") return "";
 
         uint8[] decoded = GLib.Base64.decode (encoded_password);
+        if (decoded.length == 0) {
+            return "";
+        }
+
         string key = get_machine_id ();
         var result = new StringBuilder ();
         for (int i = 0; i < decoded.length; i++) {
-            result.append_c ((char) (decoded[i] ^ ((uint8) key[i % key.length])));
+            uint8 byte_val = decoded[i] ^ ((uint8) key[i % key.length]);
+            if (byte_val == 0) {
+                global::log_warn (
+                    "hotspot-storage",
+                    "Ignoring corrupted obfuscated hotspot password payload"
+                );
+                return "";
+            }
+            result.append_c ((char) byte_val);
         }
         return result.str;
+    }
+
+    private static bool extract_string_member (
+        Json.Object obj,
+        string key,
+        out string value
+    ) {
+        value = "";
+        if (!obj.has_member (key)) {
+            return false;
+        }
+        unowned Json.Node? node = obj.get_member (key);
+        if (node == null
+            || node.get_node_type () != Json.NodeType.VALUE
+            || node.get_value_type () != typeof (string)) {
+            global::log_warn (
+                "hotspot-storage",
+                "Ignoring non-string hotspot config field '%s'".printf (key)
+            );
+            return false;
+        }
+        value = node.get_string () ?? "";
+        return true;
+    }
+
+    private static bool extract_bool_member (
+        Json.Object obj,
+        string key,
+        out bool value
+    ) {
+        value = false;
+        if (!obj.has_member (key)) {
+            return false;
+        }
+        unowned Json.Node? node = obj.get_member (key);
+        if (node == null
+            || node.get_node_type () != Json.NodeType.VALUE
+            || node.get_value_type () != typeof (bool)) {
+            global::log_warn (
+                "hotspot-storage",
+                "Ignoring non-boolean hotspot config field '%s'".printf (key)
+            );
+            return false;
+        }
+        value = node.get_boolean ();
+        return true;
+    }
+
+    private static bool extract_int_member (
+        Json.Object obj,
+        string key,
+        out int value
+    ) {
+        value = 0;
+        if (!obj.has_member (key)) {
+            return false;
+        }
+        unowned Json.Node? node = obj.get_member (key);
+        if (node == null
+            || node.get_node_type () != Json.NodeType.VALUE
+            || node.get_value_type () != typeof (int64)) {
+            global::log_warn (
+                "hotspot-storage",
+                "Ignoring non-integer hotspot config field '%s'".printf (key)
+            );
+            return false;
+        }
+        int64 raw = node.get_int ();
+        if (raw < int.MIN || raw > int.MAX) {
+            return false;
+        }
+        value = (int) raw;
+        return true;
     }
 
     private static string get_config_path () throws GLib.Error {
@@ -204,51 +289,51 @@ public class HotspotConfigStorage : GLib.Object {
         if (root == null || root.get_node_type () != Json.NodeType.OBJECT) return;
 
         var obj = root.get_object ();
-        if (obj.has_member (KEY_SSID)) {
-            config.ssid = obj.get_string_member (KEY_SSID).strip ();
+        string raw_str;
+        bool raw_bool;
+        int raw_int;
+
+        if (extract_string_member (obj, KEY_SSID, out raw_str)) {
+            config.ssid = raw_str.strip ();
         }
-        if (obj.has_member (KEY_SECURITY)) {
-            string security = obj.get_string_member (KEY_SECURITY).strip ();
+        if (extract_string_member (obj, KEY_SECURITY, out raw_str)) {
+            string security = raw_str.strip ();
             if (security == Constants.WifiKeyMgmt.NONE
                 || security == Constants.WifiKeyMgmt.WPA_PSK
                 || security == Constants.WifiKeyMgmt.SAE) {
                 config.security = security;
             }
         }
-        if (obj.has_member (KEY_BAND)) {
-            string band = obj.get_string_member (KEY_BAND).strip ();
+        if (extract_string_member (obj, KEY_BAND, out raw_str)) {
+            string band = raw_str.strip ();
             if (band == Constants.WifiBand.BAND_2GHZ
                 || band == Constants.WifiBand.BAND_5GHZ) {
                 config.band = band;
             }
         }
-        if (obj.has_member (KEY_IS_HIDDEN)) {
-            config.is_hidden = obj.get_boolean_member (KEY_IS_HIDDEN);
+        if (extract_bool_member (obj, KEY_IS_HIDDEN, out raw_bool)) {
+            config.is_hidden = raw_bool;
         }
-        if (obj.has_member (KEY_TIMEOUT)) {
-            int timeout = (int) obj.get_int_member (KEY_TIMEOUT);
-            if (Constants.HotspotTimeout.is_valid (timeout)) {
-                config.timeout = timeout;
+        if (extract_int_member (obj, KEY_TIMEOUT, out raw_int)) {
+            if (Constants.HotspotTimeout.is_valid (raw_int)) {
+                config.timeout = raw_int;
             }
         }
-        if (obj.has_member (KEY_AP_INTERFACE)) {
-            config.ap_interface = obj.get_string_member (KEY_AP_INTERFACE).strip ();
+        if (extract_string_member (obj, KEY_AP_INTERFACE, out raw_str)) {
+            config.ap_interface = raw_str.strip ();
         }
-        if (obj.has_member (KEY_UPLINK_INTERFACE)) {
-            config.uplink_interface = obj.get_string_member (KEY_UPLINK_INTERFACE).strip ();
+        if (extract_string_member (obj, KEY_UPLINK_INTERFACE, out raw_str)) {
+            config.uplink_interface = raw_str.strip ();
         }
 
-        string password_storage = obj.has_member (KEY_PASSWORD_STORAGE)
-            ? obj.get_string_member (KEY_PASSWORD_STORAGE)
-            : "";
+        string password_storage = "";
+        extract_string_member (obj, KEY_PASSWORD_STORAGE, out password_storage);
 
         if (password_storage == PASSWORD_STORAGE_NONE) {
             config.password = "";
         } else if (password_storage == PASSWORD_STORAGE_LOCAL) {
-            if (obj.has_member (KEY_PASSWORD)) {
-                config.password = deobfuscate_password (
-                    obj.get_string_member (KEY_PASSWORD)
-                );
+            if (extract_string_member (obj, KEY_PASSWORD, out raw_str)) {
+                config.password = deobfuscate_password (raw_str);
             }
         } else if (password_storage == PASSWORD_STORAGE_SECRET_SERVICE) {
             string? secret_password = yield lookup_secret_password (cancellable);
@@ -259,10 +344,8 @@ public class HotspotConfigStorage : GLib.Object {
             string? secret_password = yield lookup_secret_password (cancellable);
             if (secret_password != null) {
                 config.password = secret_password;
-            } else if (obj.has_member (KEY_PASSWORD)) {
-                config.password = deobfuscate_password (
-                    obj.get_string_member (KEY_PASSWORD)
-                );
+            } else if (extract_string_member (obj, KEY_PASSWORD, out raw_str)) {
+                config.password = deobfuscate_password (raw_str);
             }
         }
     }

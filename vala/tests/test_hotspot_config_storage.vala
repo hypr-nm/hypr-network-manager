@@ -223,6 +223,101 @@ private static void test_malformed_json () {
     remove_temp_config_path (path);
 }
 
+private static void test_wrong_json_types_do_not_crash () {
+    string path = create_temp_config_path ();
+    var secrets = new FakeHotspotSecretBackend ();
+    HotspotConfigStorage.set_test_dependencies (path, secrets);
+
+    string payload = """{
+        "ssid": null,
+        "security": 123,
+        "band": ["5"],
+        "is_hidden": "true",
+        "timeout": "10",
+        "ap_interface": {},
+        "uplink_interface": false,
+        "password_storage": null,
+        "password": 42
+    }""";
+    try {
+        FileUtils.set_contents_full (
+            path,
+            payload,
+            -1,
+            FileSetContentsFlags.CONSISTENT,
+            0600
+        );
+    } catch (GLib.Error e) {
+        error ("Failed to write typed-mismatch JSON: %s", e.message);
+    }
+
+    var loaded = new HotspotConfig ();
+    loaded.ssid = "DefaultAP";
+    loaded.timeout = 10;
+    Test.expect_message ("hypr-nm.hotspot-storage", LogLevelFlags.LEVEL_WARNING, "*'ssid'*");
+    Test.expect_message ("hypr-nm.hotspot-storage", LogLevelFlags.LEVEL_WARNING, "*'security'*");
+    Test.expect_message ("hypr-nm.hotspot-storage", LogLevelFlags.LEVEL_WARNING, "*'band'*");
+    Test.expect_message ("hypr-nm.hotspot-storage", LogLevelFlags.LEVEL_WARNING, "*'is_hidden'*");
+    Test.expect_message ("hypr-nm.hotspot-storage", LogLevelFlags.LEVEL_WARNING, "*'timeout'*");
+    Test.expect_message ("hypr-nm.hotspot-storage", LogLevelFlags.LEVEL_WARNING, "*'ap_interface'*");
+    Test.expect_message ("hypr-nm.hotspot-storage", LogLevelFlags.LEVEL_WARNING, "*'uplink_interface'*");
+    Test.expect_message ("hypr-nm.hotspot-storage", LogLevelFlags.LEVEL_WARNING, "*'password_storage'*");
+    Test.expect_message ("hypr-nm.hotspot-storage", LogLevelFlags.LEVEL_WARNING, "*'password'*");
+    assert_success (load_sync (loaded));
+    Test.assert_expected_messages ();
+    assert (loaded.ssid == "DefaultAP");
+    assert (loaded.timeout == 10);
+    assert (loaded.password == "");
+
+    remove_temp_config_path (path);
+}
+
+private static void test_corrupted_local_password_rejected () {
+    string path = create_temp_config_path ();
+    var secrets = new FakeHotspotSecretBackend ();
+    HotspotConfigStorage.set_test_dependencies (path, secrets);
+
+    string key = "hypr-nm-fallback-id-12345";
+    try {
+        string content;
+        FileUtils.get_contents ("/etc/machine-id", out content);
+        if (content.strip () != "") {
+            key = content.strip ();
+        }
+    } catch (GLib.Error e) {
+        // Use fallback key
+    }
+
+    // XORing key[0] with itself produces a NUL byte after deobfuscation.
+    uint8[] corrupt = { (uint8) key[0], (uint8) 'x' };
+    string encoded = GLib.Base64.encode (corrupt);
+    string payload = "{\"password_storage\":\"local\",\"password\":\"%s\"}".printf (encoded);
+
+    try {
+        FileUtils.set_contents_full (
+            path,
+            payload,
+            -1,
+            FileSetContentsFlags.CONSISTENT,
+            0600
+        );
+    } catch (GLib.Error e) {
+        error ("Failed to write corrupted local password JSON: %s", e.message);
+    }
+
+    var loaded = new HotspotConfig ();
+    Test.expect_message (
+        "hypr-nm.hotspot-storage",
+        LogLevelFlags.LEVEL_WARNING,
+        "*corrupted obfuscated hotspot password*"
+    );
+    assert_success (load_sync (loaded));
+    Test.assert_expected_messages ();
+    assert (loaded.password == "");
+
+    remove_temp_config_path (path);
+}
+
 private static int main (string[] args) {
     Test.init (ref args);
     Test.add_func ("/hotspot-config-storage/private-mode", test_private_storage_mode);
@@ -236,5 +331,10 @@ private static int main (string[] args) {
     );
     Test.add_func ("/hotspot-config-storage/permissions-failure", test_permissions_failure);
     Test.add_func ("/hotspot-config-storage/malformed-json", test_malformed_json);
+    Test.add_func ("/hotspot-config-storage/wrong-json-types", test_wrong_json_types_do_not_crash);
+    Test.add_func (
+        "/hotspot-config-storage/corrupted-local-password",
+        test_corrupted_local_password_rejected
+    );
     return Test.run ();
 }
