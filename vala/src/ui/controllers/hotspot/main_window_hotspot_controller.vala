@@ -155,8 +155,7 @@ public class MainWindowHotspotController : Object {
                     bool rerun = status_queued
                         && !is_disposed
                         && epoch == ui_epoch
-                        && !request.is_cancelled ()
-                        && polling_active;
+                        && !request.is_cancelled ();
                     status_queued = false;
                     if (rerun) {
                         refresh_status ();
