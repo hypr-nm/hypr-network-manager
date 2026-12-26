@@ -16,6 +16,12 @@ private class FakeWifiClient : Object,
     public string hidden_connect_ssid = "";
     public string hidden_connect_password = "";
     public string hidden_connect_device_path = "";
+    public bool delay_connect_wifi = false;
+    public bool delay_wifi_enabled_read = false;
+    public bool wifi_enabled_read_result = true;
+    public int wifi_enabled_read_cancelled = 0;
+    public int set_wifi_enabled_calls = 0;
+    public bool last_set_wifi_enabled = true;
 
     public async List<NetworkDevice> get_devices (
         Cancellable? cancellable = null
@@ -69,13 +75,26 @@ private class FakeWifiClient : Object,
     public async bool get_wifi_enabled_dbus (
         Cancellable? cancellable = null
     ) throws Error {
-        return true;
+        if (delay_wifi_enabled_read) {
+            Idle.add (() => {
+                get_wifi_enabled_dbus.callback ();
+                return Source.REMOVE;
+            });
+            yield;
+        }
+        if (cancellable != null && cancellable.is_cancelled ()) {
+            wifi_enabled_read_cancelled++;
+            throw new IOError.CANCELLED ("cancelled");
+        }
+        return wifi_enabled_read_result;
     }
 
     public async bool set_wifi_enabled (
         bool enabled,
         Cancellable? cancellable = null
     ) throws Error {
+        set_wifi_enabled_calls++;
+        last_set_wifi_enabled = enabled;
         return true;
     }
 
@@ -85,6 +104,13 @@ private class FakeWifiClient : Object,
         bool autoconnect = true,
         Cancellable? cancellable = null
     ) throws Error {
+        if (delay_connect_wifi) {
+            Idle.add (() => {
+                connect_wifi.callback ();
+                return Source.REMOVE;
+            });
+            yield;
+        }
         return true;
     }
 
@@ -265,10 +291,18 @@ private static void test_refresh_progress_is_explicit () {
         }
     });
 
+    bool timed_out = false;
+    uint timeout_id = Timeout.add (1000, () => {
+        timed_out = true;
+        loop.quit ();
+        return Source.REMOVE;
+    });
     controller.refresh (false, false);
     if (!completed) {
         loop.run ();
     }
+    Source.remove (timeout_id);
+    assert (!timed_out);
     assert (started == 0);
     assert (finished == 0);
     assert (client.scan_calls == 0);
@@ -276,14 +310,106 @@ private static void test_refresh_progress_is_explicit () {
 
     wait_for_finished = true;
     completed = false;
+    timeout_id = Timeout.add (1000, () => {
+        timed_out = true;
+        loop.quit ();
+        return Source.REMOVE;
+    });
     controller.refresh (true, true);
     if (!completed) {
         loop.run ();
     }
+    Source.remove (timeout_id);
+    assert (!timed_out);
     assert (started == 1);
     assert (finished == 1);
     assert (client.scan_calls == 1);
     assert (client.refresh_data_calls == 2);
+    controller.dispose_controller ();
+}
+
+private static void test_stale_connect_epoch_does_not_clear_wifi_errors () {
+    var client = new FakeWifiClient ();
+    client.delay_connect_wifi = true;
+    var host = new WifiDetailsTestHost ();
+    var state = new NetworkStateContext ();
+    var conn_ctrl = new MainWindowWifiConnectionController (
+        host,
+        state
+    );
+    var net = build_candidate ("/devices/wlan0", false);
+    var loop = new MainLoop ();
+
+    conn_ctrl.connect_wifi_with_optional_password (
+        client,
+        net,
+        null,
+        "secret",
+        null,
+        true,
+        5000,
+        false
+    );
+    // Advance epoch before the connect callback fires and record a new error.
+    conn_ctrl.on_page_leave ();
+    state.wifi_errors.insert (net.network_key, "Current epoch error");
+
+    uint timeout_id = Timeout.add (500, () => {
+        loop.quit ();
+        return Source.REMOVE;
+    });
+    Idle.add (() => {
+        Idle.add (() => {
+            loop.quit ();
+            return Source.REMOVE;
+        });
+        return Source.REMOVE;
+    });
+    loop.run ();
+    Source.remove (timeout_id);
+
+    assert (state.wifi_errors.lookup (net.network_key) == "Current epoch error");
+    conn_ctrl.dispose_controller ();
+}
+
+private static void test_wifi_switch_toggle_cancels_inflight_refresh () {
+    var client = new FakeWifiClient ();
+    client.delay_wifi_enabled_read = true;
+    client.wifi_enabled_read_result = true;
+    var host = new WifiDetailsTestHost ();
+    var controller = new MainWindowWifiController (
+        client,
+        host,
+        new NetworkStateContext ()
+    );
+    var loop = new MainLoop ();
+    int switch_loaded_count = 0;
+
+    controller.wifi_switch_state_loaded.connect ((enabled) => {
+        switch_loaded_count++;
+    });
+
+    controller.refresh_switch_state ();
+    controller.set_wifi_enabled (false);
+
+    uint timeout_id = Timeout.add (500, () => {
+        loop.quit ();
+        return Source.REMOVE;
+    });
+    Idle.add (() => {
+        Idle.add (() => {
+            loop.quit ();
+            return Source.REMOVE;
+        });
+        return Source.REMOVE;
+    });
+    loop.run ();
+    Source.remove (timeout_id);
+
+    assert (client.wifi_enabled_read_cancelled == 1);
+    assert (client.set_wifi_enabled_calls == 1);
+    assert (!client.last_set_wifi_enabled);
+    assert (switch_loaded_count == 0);
     controller.dispose_controller ();
 }
 
@@ -304,6 +430,14 @@ public static int main (string[] args) {
     Test.add_func (
         "/wifi-refresh/progress-is-explicit",
         test_refresh_progress_is_explicit
+    );
+    Test.add_func (
+        "/wifi-connection/stale-epoch-does-not-clear-errors",
+        test_stale_connect_epoch_does_not_clear_wifi_errors
+    );
+    Test.add_func (
+        "/wifi-switch/toggle-cancels-inflight-refresh",
+        test_wifi_switch_toggle_cancels_inflight_refresh
     );
     return Test.run ();
 }
