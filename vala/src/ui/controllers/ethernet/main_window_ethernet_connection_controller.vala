@@ -166,7 +166,10 @@ public class MainWindowEthernetConnectionController : Object {
                     if (!is_ui_epoch_valid (epoch)) {
                         return;
                     }
-                    host.show_ethernet_error (dev.name, "Ethernet disconnect failed: " + e.message);
+                    host.show_ethernet_error (
+                        dev.name,
+                        _("Ethernet disconnect failed: %s").printf (e.message)
+                    );
                 }
             });
             return;
@@ -184,7 +187,10 @@ public class MainWindowEthernetConnectionController : Object {
                 if (!is_ui_epoch_valid (epoch)) {
                     return;
                 }
-                host.show_ethernet_error (dev.name, "Ethernet connect failed: " + e.message);
+                    host.show_ethernet_error (
+                        dev.name,
+                        _("Ethernet connect failed: %s").printf (e.message)
+                    );
             }
         });
     }

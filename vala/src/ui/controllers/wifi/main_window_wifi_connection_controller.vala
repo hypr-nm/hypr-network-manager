@@ -184,7 +184,7 @@ public class MainWindowWifiConnectionController : Object {
 
                     if (state_context.pending_wifi_connect.contains (pending_ssid)) {
                         state_context.clear_wifi_connecting (pending_ssid);
-                        state_context.mark_wifi_error (pending_ssid, "Connection timed out.");
+                        state_context.mark_wifi_error (pending_ssid, _("Connection timed out."));
                         host.refresh_all ();
                     }
                     return false;
