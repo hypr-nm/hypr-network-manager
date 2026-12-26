@@ -421,6 +421,85 @@ reject_control_chars() {
     fi
 }
 
+is_valid_upstream_dns_ip() {
+    local ip="$1"
+    [[ -z "$ip" ]] && return 1
+    case "$ip" in
+        127.*|0.0.0.0|::1|::|fe80:*|FE80:*)
+            return 1
+            ;;
+    esac
+    if [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+        local IFS='.'
+        local -a octets
+        read -ra octets <<< "$ip"
+        local o
+        for o in "${octets[@]}"; do
+            (( 10#$o <= 255 )) || return 1
+        done
+        return 0
+    fi
+    if [[ "$ip" == *:* && "$ip" =~ ^[0-9A-Fa-f:]+$ ]]; then
+        return 0
+    fi
+    return 1
+}
+
+resolve_upstream_dns_servers() {
+    local iface="$1"
+    local -a servers=()
+    local token addr existing seen
+
+    _append_dns_server() {
+        local raw="$1"
+        raw="${raw%%#*}"
+        raw="${raw%%%*}"
+        is_valid_upstream_dns_ip "$raw" || return 0
+        seen=0
+        for existing in "${servers[@]}"; do
+            if [[ "$existing" == "$raw" ]]; then
+                seen=1
+                break
+            fi
+        done
+        [[ $seen -eq 0 ]] && servers+=("$raw")
+    }
+
+    if [[ -n "$iface" ]] && command -v resolvectl > /dev/null 2>&1; then
+        local resolved_line
+        resolved_line=$(resolvectl dns "$iface" 2> /dev/null || true)
+        if [[ "$resolved_line" == *:* ]]; then
+            resolved_line="${resolved_line#*:}"
+            for token in $resolved_line; do
+                _append_dns_server "$token"
+            done
+        fi
+    fi
+
+    if [[ ${#servers[@]} -eq 0 && -n "$iface" ]] && command -v nmcli > /dev/null 2>&1; then
+        local nm_line
+        while IFS= read -r nm_line; do
+            [[ "$nm_line" == *:* ]] || continue
+            addr="${nm_line#*:}"
+            addr="${addr#"${addr%%[![:space:]]*}"}"
+            addr="${addr%"${addr##*[![:space:]]}"}"
+            _append_dns_server "$addr"
+        done < <(nmcli -t -f IP4.DNS,IP6.DNS dev show "$iface" 2> /dev/null || true)
+    fi
+
+    # Fall back to systemd-resolved's local stub when the uplink reports
+    # no per-interface DNS servers.
+    if [[ ${#servers[@]} -eq 0 && -r /run/systemd/resolve/stub-resolv.conf ]] \
+        && command -v resolvectl > /dev/null 2>&1 \
+        && resolvectl status > /dev/null 2>&1; then
+        servers+=("127.0.0.53")
+    fi
+
+    if [[ ${#servers[@]} -gt 0 ]]; then
+        printf '%s\n' "${servers[@]}"
+    fi
+}
+
 get_macaddr() {
     is_interface "$1" || return
     cat "/sys/class/net/${1}/address"
@@ -2001,6 +2080,19 @@ EOF
 log-queries
 log-facility=${DNS_LOGFILE}
 EOF
+    fi
+    if [[ "$SHARE_METHOD" == "nat" && $NO_DNS -eq 0 ]]; then
+        local_upstream_dns=()
+        while IFS= read -r dns_server; do
+            [[ -n "$dns_server" ]] && local_upstream_dns+=("$dns_server")
+        done < <(resolve_upstream_dns_servers "$INTERNET_IFACE")
+        if [[ ${#local_upstream_dns[@]} -gt 0 ]]; then
+            echo "no-resolv" >> "$CONFDIR/dnsmasq.conf"
+            for dns_server in "${local_upstream_dns[@]}"; do
+                echo "server=${dns_server}" >> "$CONFDIR/dnsmasq.conf"
+            done
+            echo "Using upstream DNS servers for ${INTERNET_IFACE}: ${local_upstream_dns[*]}"
+        fi
     fi
     if [[ "$SHARE_METHOD" == "none" && "$REDIRECT_TO_LOCALHOST" == "1" ]]; then
         cat << EOF >> $CONFDIR/dnsmasq.conf
