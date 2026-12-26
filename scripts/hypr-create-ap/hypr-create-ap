@@ -128,104 +128,85 @@ else
     }
 fi
 
-# on success it echos a non-zero unused FD
-# on error it echos 0
-get_avail_fd() {
-    local x
-    for x in $(seq 1 $(ulimit -n)); do
-        if [[ ! -a "/proc/$BASHPID/fd/$x" ]]; then
-            echo $x
-            return
-        fi
-    done
-    echo 0
-}
-
-# lock file for the mutex counter
-COUNTER_LOCK_FILE=/tmp/hypr-create-ap.$$.lock
+# Root-owned runtime directory for locks and instance state.
+RUN_DIR="/run/hypr-create-ap"
+COUNTER_LOCK_FILE=""
 
 cleanup_lock() {
-    rm -f $COUNTER_LOCK_FILE
+    [[ -n "$COUNTER_LOCK_FILE" ]] && rm -f -- "$COUNTER_LOCK_FILE"
 }
 
 init_lock() {
-    local LOCK_FILE=/tmp/hypr-create-ap.all.lock
+    local LOCK_FILE="$RUN_DIR/all.lock"
 
     # we initialize only once
     [[ $LOCK_FD -ne 0 ]] && return 0
 
-    LOCK_FD=$(get_avail_fd)
-    [[ $LOCK_FD -eq 0 ]] && return 1
+    if [[ -L "$RUN_DIR" ]]; then
+        echo "ERROR: Refusing to use symlink runtime directory $RUN_DIR" >&2
+        return 1
+    fi
+    install -d -m 0700 -o 0 -g 0 "$RUN_DIR" || return 1
+    if [[ -L "$RUN_DIR" || ! -d "$RUN_DIR" ]]; then
+        echo "ERROR: Runtime directory $RUN_DIR is not a valid directory" >&2
+        return 1
+    fi
 
-    # open/create lock file with write access for all users
-    # otherwise normal users will not be able to use it.
-    # to avoid race conditions on creation, we need to
-    # use umask to set the permissions.
-    umask 0555
-    eval "exec $LOCK_FD>$LOCK_FILE" > /dev/null 2>&1 || return 1
-    umask $SCRIPT_UMASK
+    COUNTER_LOCK_FILE="$RUN_DIR/counter.$$.lock"
 
-    # there is a case where lock file was created from a normal
-    # user. change the owner to root as soon as we can.
-    [[ $(id -u) -eq 0 ]] && chown 0:0 $LOCK_FILE
+    exec {LOCK_FD}>"$LOCK_FILE" || return 1
 
     # create mutex counter lock file
-    echo 0 > $COUNTER_LOCK_FILE
+    printf '0\n' > "$COUNTER_LOCK_FILE" || return 1
 
-    return $?
+    return 0
 }
 
 # recursive mutex lock for all create_ap processes
 mutex_lock() {
     local counter_mutex_fd
-    local counter
+    local counter=0
 
     # lock local mutex and read counter
-    counter_mutex_fd=$(get_avail_fd)
-    if [[ $counter_mutex_fd -ne 0 ]]; then
-        eval "exec $counter_mutex_fd<>$COUNTER_LOCK_FILE"
-        flock $counter_mutex_fd
-        read -u $counter_mutex_fd counter
-    else
+    exec {counter_mutex_fd}<>"$COUNTER_LOCK_FILE" || {
         echo "Failed to lock mutex counter" >&2
         return 1
-    fi
+    }
+    flock "$counter_mutex_fd"
+    read -r -u "$counter_mutex_fd" counter || counter=0
 
     # lock global mutex and increase counter
-    [[ $counter -eq 0 ]] && flock $LOCK_FD
-    counter=$(( $counter + 1 ))
+    [[ $counter -eq 0 ]] && flock "$LOCK_FD"
+    counter=$(( counter + 1 ))
 
     # write counter and unlock local mutex
-    echo $counter > /proc/$BASHPID/fd/$counter_mutex_fd
-    eval "exec ${counter_mutex_fd}<&-"
+    printf '%s\n' "$counter" > "$COUNTER_LOCK_FILE"
+    exec {counter_mutex_fd}>&-
     return 0
 }
 
 # recursive mutex unlock for all create_ap processes
 mutex_unlock() {
     local counter_mutex_fd
-    local counter
+    local counter=0
 
     # lock local mutex and read counter
-    counter_mutex_fd=$(get_avail_fd)
-    if [[ $counter_mutex_fd -ne 0 ]]; then
-        eval "exec $counter_mutex_fd<>$COUNTER_LOCK_FILE"
-        flock $counter_mutex_fd
-        read -u $counter_mutex_fd counter
-    else
+    exec {counter_mutex_fd}<>"$COUNTER_LOCK_FILE" || {
         echo "Failed to lock mutex counter" >&2
         return 1
-    fi
+    }
+    flock "$counter_mutex_fd"
+    read -r -u "$counter_mutex_fd" counter || counter=0
 
     # decrease counter and unlock global mutex
     if [[ $counter -gt 0 ]]; then
-        counter=$(( $counter - 1 ))
-        [[ $counter -eq 0 ]] && flock -u $LOCK_FD
+        counter=$(( counter - 1 ))
+        [[ $counter -eq 0 ]] && flock -u "$LOCK_FD"
     fi
 
     # write counter and unlock local mutex
-    echo $counter > /proc/$BASHPID/fd/$counter_mutex_fd
-    eval "exec ${counter_mutex_fd}<&-"
+    printf '%s\n' "$counter" > "$COUNTER_LOCK_FILE"
+    exec {counter_mutex_fd}>&-
     return 0
 }
 
@@ -429,6 +410,15 @@ is_printable_ascii() {
         (( c < 32 || c > 126 )) && return 1
     done
     return 0
+}
+
+reject_control_chars() {
+    local value=$1 label=$2
+    [[ -z "$value" ]] && return 0
+    if ! is_printable_ascii "$value"; then
+        echo "ERROR: ${label} contains non-printable or control characters" >&2
+        exit 1
+    fi
 }
 
 get_macaddr() {
@@ -703,8 +693,11 @@ FREQ_BAND=2.4
 NEW_MACADDR=
 DAEMONIZE=0
 DAEMON_PIDFILE=
+DAEMON_PIDFILE_FD=
 DAEMON_LOGFILE=/dev/null
+DAEMON_LOGFILE_FD=
 READY_FILE=
+READY_FD=
 PASSPHRASE_FILE=
 VIRT_NAME=
 DNS_LOGFILE=
@@ -749,53 +742,59 @@ _cleanup() {
     [[ -n "$PASSPHRASE_FILE" ]] && rm -f -- "$PASSPHRASE_FILE"
 
     # kill haveged_watchdog
-    [[ -n "$HAVEGED_WATCHDOG_PID" ]] && kill $HAVEGED_WATCHDOG_PID
+    [[ -n "$HAVEGED_WATCHDOG_PID" ]] && kill "$HAVEGED_WATCHDOG_PID" 2>/dev/null || true
 
     # kill processes
-    for x in $CONFDIR/*.pid; do
+    for x in "$CONFDIR"/*.pid; do
         # even if the $CONFDIR is empty, the for loop will assign
         # a value in $x. so we need to check if the value is a file
-        [[ -f $x ]] && kill -9 $(cat $x)
+        [[ -f "$x" ]] && kill -9 "$(cat "$x")" 2>/dev/null || true
     done
 
-    rm -rf $CONFDIR
+    if [[ "$SHARE_METHOD" == "none" && -n "$CONFDIR" && -f "$CONFDIR/wifi_iface_forwarding" ]]; then
+        cp -f "$CONFDIR/wifi_iface_forwarding" \
+            "/proc/sys/net/ipv4/conf/${WIFI_IFACE}/forwarding" 2> /dev/null || true
+        rm -f -- "$CONFDIR/wifi_iface_forwarding"
+    fi
+
+    [[ -n "$CONFDIR" ]] && rm -rf -- "$CONFDIR"
 
     local found=0
     for x in $(list_running_conf); do
-        if [[ -f $x/nat_internet_iface && $(cat $x/nat_internet_iface) == $INTERNET_IFACE ]]; then
+        if [[ -f "$x/nat_internet_iface" && "$(cat "$x/nat_internet_iface")" == "$INTERNET_IFACE" ]]; then
             found=1
             break
         fi
     done
 
-    if [[ $found -eq 0 ]]; then
-        cp -f $COMMON_CONFDIR/${INTERNET_IFACE}_forwarding \
-           /proc/sys/net/ipv4/conf/$INTERNET_IFACE/forwarding
-        rm -f $COMMON_CONFDIR/${INTERNET_IFACE}_forwarding
+    if [[ $found -eq 0 && -n "$COMMON_CONFDIR" && -f "$COMMON_CONFDIR/${INTERNET_IFACE}_forwarding" ]]; then
+        cp -f "$COMMON_CONFDIR/${INTERNET_IFACE}_forwarding" \
+           "/proc/sys/net/ipv4/conf/$INTERNET_IFACE/forwarding" 2>/dev/null || true
+        rm -f -- "$COMMON_CONFDIR/${INTERNET_IFACE}_forwarding"
     fi
 
     # if we are the last create_ap instance then set back the common values
     if ! has_running_instance; then
         # kill common processes
-        for x in $COMMON_CONFDIR/*.pid; do
-            [[ -f $x ]] && kill -9 $(cat $x)
+        for x in "$COMMON_CONFDIR"/*.pid; do
+            [[ -f "$x" ]] && kill -9 "$(cat "$x")" 2>/dev/null || true
         done
 
         # set old ip_forward
-        if [[ -f $COMMON_CONFDIR/ip_forward ]]; then
-            cp -f $COMMON_CONFDIR/ip_forward /proc/sys/net/ipv4
-            rm -f $COMMON_CONFDIR/ip_forward
+        if [[ -f "$COMMON_CONFDIR/ip_forward" ]]; then
+            cp -f "$COMMON_CONFDIR/ip_forward" /proc/sys/net/ipv4 2>/dev/null || true
+            rm -f -- "$COMMON_CONFDIR/ip_forward"
         fi
 
         # set old bridge-nf-call-iptables
-        if [[ -f $COMMON_CONFDIR/bridge-nf-call-iptables ]]; then
+        if [[ -f "$COMMON_CONFDIR/bridge-nf-call-iptables" ]]; then
             if [[ -e /proc/sys/net/bridge/bridge-nf-call-iptables ]]; then
-                cp -f $COMMON_CONFDIR/bridge-nf-call-iptables /proc/sys/net/bridge
+                cp -f "$COMMON_CONFDIR/bridge-nf-call-iptables" /proc/sys/net/bridge 2>/dev/null || true
             fi
-            rm -f $COMMON_CONFDIR/bridge-nf-call-iptables
+            rm -f -- "$COMMON_CONFDIR/bridge-nf-call-iptables"
         fi
 
-        rm -rf $COMMON_CONFDIR
+        [[ -n "$COMMON_CONFDIR" ]] && rm -rf -- "$COMMON_CONFDIR"
     fi
 
     if [[ "$SHARE_METHOD" != "none" ]]; then
@@ -841,15 +840,10 @@ _cleanup() {
             fi
         fi
     else
-        # Restore the per-interface forwarding flag we disabled for "none" and
-        # remove the isolation DROP rules we inserted, in reverse order.
-        iptables -w -D FORWARD -o ${WIFI_IFACE} -j DROP 2> /dev/null || true
-        iptables -w -D FORWARD -i ${WIFI_IFACE} -j DROP 2> /dev/null || true
-        if [[ -f $CONFDIR/wifi_iface_forwarding ]]; then
-            cp -f $CONFDIR/wifi_iface_forwarding \
-                /proc/sys/net/ipv4/conf/${WIFI_IFACE} 2> /dev/null || true
-            rm -f $CONFDIR/wifi_iface_forwarding
-        fi
+        # Remove the isolation DROP rules we inserted for "none", in reverse order.
+        # (wifi_iface_forwarding is restored before $CONFDIR is removed above.)
+        iptables -w -D FORWARD -o "${WIFI_IFACE}" -j DROP 2> /dev/null || true
+        iptables -w -D FORWARD -i "${WIFI_IFACE}" -j DROP 2> /dev/null || true
     fi
 
     if [[ "$SHARE_METHOD" != "bridge" ]]; then
@@ -914,26 +908,27 @@ clean_exit() {
 list_running_conf() {
     local x
     mutex_lock
-    for x in /tmp/hypr-create-ap.*; do
-        if [[ -f $x/pid && -f $x/wifi_iface && -d /proc/$(cat $x/pid) ]]; then
-            echo $x
+    for x in "$RUN_DIR"/hypr-create-ap.*; do
+        if [[ -f "$x/pid" && -f "$x/wifi_iface" && -d "/proc/$(cat "$x/pid")" ]]; then
+            echo "$x"
         fi
     done
     mutex_unlock
 }
 
 list_running() {
-    local IFACE wifi_iface x
+    local IFACE wifi_iface x base
     mutex_lock
     for x in $(list_running_conf); do
-        IFACE=${x#*.}
-        IFACE=${IFACE%%.*}
-        wifi_iface=$(cat $x/wifi_iface)
+        base=$(basename "$x")
+        IFACE=${base#hypr-create-ap.}
+        IFACE=${IFACE%.conf.*}
+        wifi_iface=$(cat "$x/wifi_iface")
 
-        if [[ $IFACE == $wifi_iface ]]; then
-            echo $(cat $x/pid) $IFACE
+        if [[ "$IFACE" == "$wifi_iface" ]]; then
+            echo "$(cat "$x/pid")" "$IFACE"
         else
-            echo $(cat $x/pid) $IFACE '('$(cat $x/wifi_iface)')'
+            echo "$(cat "$x/pid")" "$IFACE" "($wifi_iface)"
         fi
     done
     mutex_unlock
@@ -1018,16 +1013,16 @@ has_running_instance() {
     local PID x
 
     mutex_lock
-    for x in /tmp/hypr-create-ap.*; do
-        if [[ -f $x/pid ]]; then
-            PID=$(cat $x/pid)
-            if [[ -d /proc/$PID ]]; then
+    for x in "$RUN_DIR"/hypr-create-ap.*; do
+        if [[ -f "$x/pid" ]]; then
+            PID=$(cat "$x/pid")
+            if [[ -d "/proc/$PID" ]]; then
                 mutex_unlock
                 return 0
             fi
         fi
     done
-    mutex_lock
+    mutex_unlock
 
     return 1
 }
@@ -1077,7 +1072,7 @@ write_config() {
         touch "$STORE_CONFIG"
         chown "$(id -nu $PKEXEC_UID):$(id -ng $PKEXEC_GID)" "$STORE_CONFIG"
         chmod 600 "$STORE_CONFIG"
-    elif ! eval 'echo -n > "$STORE_CONFIG"' > /dev/null 2>&1; then
+    elif ! : > "$STORE_CONFIG" 2>/dev/null; then
         echo "ERROR: Unable to create config file $STORE_CONFIG" >&2
         exit 1
     fi
@@ -1097,7 +1092,7 @@ write_config() {
     fi
 
     for config_opt in "${CONFIG_OPTS[@]}"; do
-        eval echo $config_opt=\$$config_opt
+        printf '%s=%s\n' "$config_opt" "${!config_opt}"
     done >> "$STORE_CONFIG"
 
     echo -e "Config options written to '$STORE_CONFIG'"
@@ -1129,7 +1124,7 @@ read_config() {
         fi
 
         if is_config_opt "$opt_name" ; then
-            eval $opt_name="\$opt_val"
+            printf -v "$opt_name" '%s' "$opt_val"
         else
             echo "WARN: Unrecognized configuration entry. Please check your config file." >&2
         fi
@@ -1155,7 +1150,7 @@ for ((i=0; i<$#; i++)); do
     fi
 done
 
-GETOPT_ARGS=$(getopt -o hc:w:g:de:nm: -l "help","hidden","hostapd-debug:","hostapd-timestamps","redirect-to-localhost","mac-filter","mac-filter-accept:","isolate-clients","ieee80211n","ieee80211ac","ieee80211ax","ht_capab:","vht_capab:","driver:","no-virt","virt-name:","fix-unmanaged","country:","freq-band:","mac:","dhcp-dns:","daemon","pidfile:","logfile:","ready-file:","passphrase-file:","dns-logfile:","stop:","list","list-running","list-clients:","version","psk","no-haveged","no-dns","no-dnsmasq","mkconfig:","config:","dhcp-hosts:" -n "$PROGNAME" -- "$@")
+GETOPT_ARGS=$(getopt -o hc:w:g:de:nm: -l "help","hidden","hostapd-debug:","hostapd-timestamps","redirect-to-localhost","mac-filter","mac-filter-accept:","isolate-clients","ieee80211n","ieee80211ac","ieee80211ax","ht_capab:","vht_capab:","driver:","no-virt","virt-name:","fix-unmanaged","country:","freq-band:","mac:","dhcp-dns:","daemon","pidfile:","pidfile-fd:","logfile:","logfile-fd:","ready-file:","ready-fd:","passphrase-file:","dns-logfile:","stop:","list","list-running","list-clients:","version","psk","no-haveged","no-dns","no-dnsmasq","mkconfig:","config:","dhcp-hosts:" -n "$PROGNAME" -- "$@")
 [[ $? -ne 0 ]] && exit 1
 eval set -- "$GETOPT_ARGS"
 
@@ -1290,14 +1285,32 @@ while :; do
             DAEMON_PIDFILE="$1"
             shift
             ;;
+        --pidfile-fd)
+            shift
+            [[ "$1" =~ ^[0-9]+$ ]] && (( $1 >= 3 )) || { echo "ERROR: Invalid --pidfile-fd" >&2; exit 1; }
+            DAEMON_PIDFILE_FD="$1"
+            shift
+            ;;
         --logfile)
             shift
             DAEMON_LOGFILE="$1"
             shift
             ;;
+        --logfile-fd)
+            shift
+            [[ "$1" =~ ^[0-9]+$ ]] && (( $1 >= 3 )) || { echo "ERROR: Invalid --logfile-fd" >&2; exit 1; }
+            DAEMON_LOGFILE_FD="$1"
+            shift
+            ;;
         --ready-file)
             shift
             READY_FILE="$1"
+            shift
+            ;;
+        --ready-fd)
+            shift
+            [[ "$1" =~ ^[0-9]+$ ]] && (( $1 >= 3 )) || { echo "ERROR: Invalid --ready-fd" >&2; exit 1; }
+            READY_FD="$1"
             shift
             ;;
         --passphrase-file)
@@ -1458,14 +1471,28 @@ fi
 if [[ $DAEMONIZE -eq 1 && $RUNNING_AS_DAEMON -eq 0 ]]; then
     # Assume we're running underneath a service manager if PIDFILE is set
     # and don't clobber it's output with a useless message
-    if [ -z "$DAEMON_PIDFILE" ]; then
+    if [[ -z "$DAEMON_PIDFILE" && -z "$DAEMON_PIDFILE_FD" ]]; then
         echo "Running as Daemon..."
     fi
     # run a detached create_ap
-    RUNNING_AS_DAEMON=1 setsid "$0" "${ARGS[@]}" >>$DAEMON_LOGFILE 2>&1 &
+    if [[ -n "$DAEMON_LOGFILE_FD" ]]; then
+        RUNNING_AS_DAEMON=1 setsid "$0" "${ARGS[@]}" >&"$DAEMON_LOGFILE_FD" 2>&1 &
+    else
+        RUNNING_AS_DAEMON=1 setsid "$0" "${ARGS[@]}" >>"$DAEMON_LOGFILE" 2>&1 &
+    fi
     exit 0
-elif [[ $RUNNING_AS_DAEMON -eq 1 && -n "$DAEMON_PIDFILE" ]]; then
-    echo $$ >$DAEMON_PIDFILE
+elif [[ $RUNNING_AS_DAEMON -eq 1 ]]; then
+    if [[ -n "$DAEMON_LOGFILE_FD" ]]; then
+        exec {DAEMON_LOGFILE_FD}>&-
+        DAEMON_LOGFILE_FD=""
+    fi
+    if [[ -n "$DAEMON_PIDFILE_FD" ]]; then
+        printf '%s\n' "$$" >&"$DAEMON_PIDFILE_FD"
+        exec {DAEMON_PIDFILE_FD}>&-
+        DAEMON_PIDFILE_FD=""
+    elif [[ -n "$DAEMON_PIDFILE" ]]; then
+        printf '%s\n' "$$" >"$DAEMON_PIDFILE"
+    fi
 fi
 
 if [[ $FREQ_BAND_SET != 0 ]]; then
@@ -1666,6 +1693,22 @@ if [[ -n "$PASSPHRASE" && $USE_PSK -eq 0 ]]; then
     fi
 fi
 
+# Reject control characters / newlines on all remaining values written into
+# hostapd.conf or dnsmasq.conf as root (prevents directive injection).
+reject_control_chars "$WIFI_IFACE" "Wi-Fi interface"
+reject_control_chars "$INTERNET_IFACE" "Internet interface"
+reject_control_chars "$BRIDGE_IFACE" "Bridge interface"
+reject_control_chars "$DRIVER" "Driver"
+reject_control_chars "$COUNTRY" "Country code"
+reject_control_chars "$MAC_FILTER_ACCEPT" "MAC filter accept file"
+reject_control_chars "$HT_CAPAB" "HT capabilities"
+reject_control_chars "$VHT_CAPAB" "VHT capabilities"
+reject_control_chars "$GATEWAY" "Gateway"
+reject_control_chars "$DHCP_DNS" "DHCP DNS"
+reject_control_chars "$ADDN_HOSTS" "Additional hosts file"
+reject_control_chars "$DHCP_HOSTS" "DHCP hosts"
+reject_control_chars "$DNS_LOGFILE" "DNS logfile"
+
 if [[ $(get_adapter_kernel_module ${WIFI_IFACE}) =~ ^rtl[0-9].*$ ]]; then
     if [[ -n "$PASSPHRASE" ]]; then
         echo "WARN: Realtek drivers usually have problems with WPA1, enabling -w 2" >&2
@@ -1682,27 +1725,24 @@ fi
 
 mutex_lock
 trap "cleanup" EXIT
-CONFDIR=$(mktemp -d /tmp/hypr-create-ap.${WIFI_IFACE}.conf.XXXXXXXX)
+CONFDIR=$(mktemp -d "$RUN_DIR/hypr-create-ap.${WIFI_IFACE}.conf.XXXXXXXX") || die "Failed to create config directory"
 echo "Config dir: $CONFDIR"
 echo "PID: $$"
-echo $$ > $CONFDIR/pid
+printf '%s\n' "$$" > "$CONFDIR/pid"
+chmod 700 "$CONFDIR"
+chmod 600 "$CONFDIR/pid"
 
-# to make --list-running work from any user, we must give read
-# permissions to $CONFDIR and $CONFDIR/pid
-chmod 755 $CONFDIR
-chmod 444 $CONFDIR/pid
-
-COMMON_CONFDIR=/tmp/hypr-create-ap.common.conf
-mkdir -p $COMMON_CONFDIR || die "Failed to create common config directory $COMMON_CONFDIR"
+COMMON_CONFDIR="$RUN_DIR/common.conf"
+mkdir -p "$COMMON_CONFDIR" || die "Failed to create common config directory $COMMON_CONFDIR"
 
 if [[ "$SHARE_METHOD" == "nat" ]]; then
-    echo $INTERNET_IFACE > $CONFDIR/nat_internet_iface
-    cp_n /proc/sys/net/ipv4/conf/$INTERNET_IFACE/forwarding \
-       $COMMON_CONFDIR/${INTERNET_IFACE}_forwarding
+    printf '%s\n' "$INTERNET_IFACE" > "$CONFDIR/nat_internet_iface"
+    cp_n "/proc/sys/net/ipv4/conf/$INTERNET_IFACE/forwarding" \
+       "$COMMON_CONFDIR/${INTERNET_IFACE}_forwarding"
 fi
-cp_n /proc/sys/net/ipv4/ip_forward $COMMON_CONFDIR
+cp_n /proc/sys/net/ipv4/ip_forward "$COMMON_CONFDIR"
 if [[ -e /proc/sys/net/bridge/bridge-nf-call-iptables ]]; then
-    cp_n /proc/sys/net/bridge/bridge-nf-call-iptables $COMMON_CONFDIR
+    cp_n /proc/sys/net/bridge/bridge-nf-call-iptables "$COMMON_CONFDIR"
 fi
 mutex_unlock
 
@@ -2134,8 +2174,9 @@ $STDBUF_PATH $HOSTAPD $HOSTAPD_DEBUG_ARGS $CONFDIR/hostapd.conf &
 HOSTAPD_PID=$!
 echo $HOSTAPD_PID > $CONFDIR/hostapd.pid
 
-if [[ -n "$READY_FILE" ]]; then
+if [[ -n "$READY_FILE" || -n "$READY_FD" ]]; then
     READY_STABLE_POLLS=0
+    READY_WRITTEN=0
     for _ in {1..50}; do
         DNSMASQ_READY=1
         if [[ "$SHARE_METHOD" != "bridge" && $NO_DNSMASQ -eq 0 ]]; then
@@ -2151,8 +2192,15 @@ if [[ -n "$READY_FILE" ]]; then
             && [[ $DNSMASQ_READY -eq 1 ]]; then
             ((READY_STABLE_POLLS++))
             if [[ $READY_STABLE_POLLS -ge 5 ]]; then
-                printf 'ready\n' > "$READY_FILE"
-                chmod 600 "$READY_FILE"
+                if [[ -n "$READY_FD" ]]; then
+                    printf 'ready\n' >&"$READY_FD"
+                    exec {READY_FD}>&-
+                    READY_FD=""
+                else
+                    printf 'ready\n' > "$READY_FILE"
+                    chmod 600 "$READY_FILE"
+                fi
+                READY_WRITTEN=1
                 break
             fi
         else
@@ -2161,7 +2209,7 @@ if [[ -n "$READY_FILE" ]]; then
         sleep 0.2
     done
 
-    if [[ ! -s "$READY_FILE" ]]; then
+    if [[ $READY_WRITTEN -ne 1 ]]; then
         die "Hotspot services did not become ready"
     fi
 fi
