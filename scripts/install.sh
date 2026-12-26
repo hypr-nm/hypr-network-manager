@@ -205,6 +205,24 @@ build_and_install() {
         "$stale_polkit_dir/actions/org.hypr-network-manager.create-ap.dev.policy" \
         "$stale_polkit_dir/rules.d/20-hypr-network-manager-create-ap.rules"
     fi
+
+    if command -v restorecon >/dev/null 2>&1; then
+      local -a selinux_paths=(
+        "/usr/share/polkit-1/actions/org.hypr-network-manager.create-ap.policy"
+        "/usr/share/polkit-1/rules.d/20-hypr-network-manager-create-ap.rules"
+        "$INSTALL_PREFIX/libexec/hypr-network-manager"
+        "$INSTALL_PREFIX/bin/hypr-network-manager"
+      )
+      local p
+      for p in "${selinux_paths[@]}"; do
+        if [[ -e "$p" ]]; then
+          run_with_privilege restorecon -RF "$p" 2>/dev/null || true
+        fi
+      done
+      if [[ -f "/usr/share/polkit-1/rules.d/20-hypr-network-manager-create-ap.rules" ]]; then
+        run_with_privilege touch "/usr/share/polkit-1/rules.d/20-hypr-network-manager-create-ap.rules" 2>/dev/null || true
+      fi
+    fi
   else
     run_as_target_user meson compile -C "$BUILD_DIR_PATH"
 
