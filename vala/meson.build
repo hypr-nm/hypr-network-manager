@@ -421,3 +421,21 @@ wifi_details_controller_test = executable(
   override_options: ['b_ndebug=false'],
 )
 test('wifi details controller', wifi_details_controller_test)
+
+ui_utils_test = executable(
+  'test-ui-utils',
+  [
+    'tests/test_ui_utils.vala',
+    'src/constants.vala',
+    'src/models/wireguard_peer.vala',
+    'src/models/network_update_requests.vala',
+    'src/ui/utils/main_window_ip_sensitivity_rules.vala',
+    'src/ui/utils/main_window_ip_validation.vala',
+    'src/ui/utils/wifi_qr_builder.vala',
+  ],
+  c_args: ['-w'],
+  dependencies: [gio_dep],
+  override_options: ['b_ndebug=false'],
+  install: false,
+)
+test('ui pure utils', ui_utils_test)
