@@ -68,7 +68,12 @@
             }"
           ];
 
+          nativeCheckInputs = with pkgs; [
+            util-linux
+          ];
+
           doCheck = true;
+          dontWrapGApps = true;
 
           postInstall = ''
             install -Dm644 "$src/dotfiles/hypr-network-manager/config.json" \
@@ -91,6 +96,10 @@
                 )
               }"
             )
+          '';
+
+          postFixup = ''
+            wrapGApp "$out/bin/hypr-network-manager"
           '';
 
           meta = {
