@@ -18,3 +18,10 @@ option(
   value: '',
   description: 'Override polkit base directory (default: <datadir>/polkit-1). Set to /usr/share/polkit-1 when installing under /usr/local so polkitd loads the policy and rules.'
 )
+
+option(
+  'helper-extra-path',
+  type: 'string',
+  value: '',
+  description: 'Colon-separated immutable system bin directories appended to hypr-hotspot-helper sanitized PATH (e.g. Nix store bin paths).'
+)

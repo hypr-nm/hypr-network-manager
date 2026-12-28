@@ -57,10 +57,13 @@ hotspot_helper_core_lib = static_library(
   install: false,
 )
 
+helper_extra_path = get_option('helper-extra-path')
+helper_extra_path_c_args = helper_extra_path != '' ? ['-DHYPR_HELPER_EXTRA_PATH="' + helper_extra_path + '"'] : []
+
 executable(
   'hypr-hotspot-helper',
   'src/backend/helper/hypr_hotspot_helper_main.c',
-  c_args: ['-DHYPR_CREATE_AP_PATH="' + create_ap_installed_path + '"'],
+  c_args: ['-DHYPR_CREATE_AP_PATH="' + create_ap_installed_path + '"'] + helper_extra_path_c_args,
   link_with: hotspot_helper_core_lib,
   install: true,
   install_dir: hotspot_helper_dir,
@@ -69,7 +72,7 @@ executable(
 executable(
   'hypr-hotspot-helper-dev',
   'src/backend/helper/hypr_hotspot_helper_main.c',
-  c_args: ['-DHYPR_CREATE_AP_PATH="' + create_ap_dev_path + '"'],
+  c_args: ['-DHYPR_CREATE_AP_PATH="' + create_ap_dev_path + '"'] + helper_extra_path_c_args,
   link_with: hotspot_helper_core_lib,
   install: false,
 )

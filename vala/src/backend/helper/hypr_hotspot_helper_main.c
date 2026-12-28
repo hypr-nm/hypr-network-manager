@@ -31,6 +31,13 @@
 #error "HYPR_CREATE_AP_PATH must be defined at build time"
 #endif
 
+#define HYPR_HELPER_BASE_PATH "/usr/sbin:/usr/bin:/sbin:/bin:/run/wrappers/bin:/run/current-system/sw/bin"
+#ifdef HYPR_HELPER_EXTRA_PATH
+#define HYPR_HELPER_PATH_ENV "PATH=" HYPR_HELPER_BASE_PATH ":" HYPR_HELPER_EXTRA_PATH
+#else
+#define HYPR_HELPER_PATH_ENV "PATH=" HYPR_HELPER_BASE_PATH
+#endif
+
 static bool parse_caller_uid (uid_t *uid_out, char *errbuf, size_t errbuf_len) {
     const char *pkexec_uid = getenv ("PKEXEC_UID");
     if (pkexec_uid != NULL && *pkexec_uid != '\0') {
@@ -90,7 +97,7 @@ int main (int argc, char *argv[]) {
     }
 
     char *clean_env[] = {
-        "PATH=/usr/sbin:/usr/bin:/sbin:/bin",
+        HYPR_HELPER_PATH_ENV,
         "LC_ALL=C",
         NULL,
     };
