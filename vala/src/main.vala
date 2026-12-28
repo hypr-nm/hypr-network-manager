@@ -60,7 +60,7 @@ int main (string[] args) {
     }
 
     if (version_mode) {
-        stdout.printf ("hypr-network-manager %s\n", APP_VERSION);
+        stdout.printf ("hypr-network-manager %s\n", Constants.VERSION);
         try {
             var nm = new NetworkManagerClient ();
             stdout.printf ("NetworkManager %s\n", nm.get_version ());

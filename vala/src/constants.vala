@@ -15,7 +15,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-const string APP_VERSION = "0.2.0";
 const uint32 NM_DEVICE_TYPE_ETHERNET = 1;
 const uint32 NM_DEVICE_TYPE_WIFI = 2;
 
