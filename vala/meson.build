@@ -18,10 +18,11 @@ hotspot_helper_dir = get_option('libexecdir') / 'hypr-network-manager'
 hotspot_helper_installed_path = get_option('prefix') / hotspot_helper_dir / 'hypr-hotspot-helper'
 hotspot_helper_dev_path = meson.current_build_dir() / 'hypr-hotspot-helper-dev'
 
+enable_dev_hotspot_paths = get_option('buildtype') not in ['release', 'plain']
 conf_data.set_quoted('CREATE_AP_PATH', create_ap_installed_path)
-conf_data.set_quoted('CREATE_AP_DEV_PATH', create_ap_dev_path)
+conf_data.set_quoted('CREATE_AP_DEV_PATH', enable_dev_hotspot_paths ? create_ap_dev_path : '')
 conf_data.set_quoted('HOTSPOT_HELPER_PATH', hotspot_helper_installed_path)
-conf_data.set_quoted('HOTSPOT_HELPER_DEV_PATH', hotspot_helper_dev_path)
+conf_data.set_quoted('HOTSPOT_HELPER_DEV_PATH', enable_dev_hotspot_paths ? hotspot_helper_dev_path : '')
 
 config_file = configure_file(
   input: 'src/config.vala.in',
