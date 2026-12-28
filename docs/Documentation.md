@@ -59,29 +59,16 @@ dnf install hypr-network-manager
 
 ### Nix
 
-Run directly without installing:
-
-```bash
-nix run github:hypr-nm/hypr-network-manager
-```
-
-Or install into your profile:
+Install the application for the current user:
 
 ```bash
 nix profile install github:hypr-nm/hypr-network-manager
 ```
 
-To start a development shell with all build dependencies:
+To try the application without installing it:
 
 ```bash
-nix develop github:hypr-nm/hypr-network-manager
-```
-
-If you have a local clone:
-
-```bash
-nix run .                # run the application
-nix develop              # enter dev shell
+nix run github:hypr-nm/hypr-network-manager
 ```
 
 ### Debian / Ubuntu / Other Distros
