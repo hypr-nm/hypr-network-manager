@@ -19,7 +19,7 @@
       packages = forAllSystems (pkgs: {
         hypr-network-manager = pkgs.stdenv.mkDerivation {
           pname = "hypr-network-manager";
-          version = "0.2.0";
+          version = "0.3.0";
 
           src = ./.;
 

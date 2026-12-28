@@ -4,8 +4,30 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 ### Added
-- **Packaging:** Nix flake with `nix run` support and development shell
+- **Wi-Fi Hotspot:** Full hotspot creation and management directly from the app
+- **Enterprise Wi-Fi:** Support for 802.1X WPA2/WPA3-Enterprise networks
+- **QR Code Sharing:** Share saved Wi-Fi networks and active hotspots by QR code
+- **VPN Management:** Built-in creation and editing for OpenVPN and WireGuard profiles
+- **Localization:** Multi-language support with Spanish (`es`) and Italian (`it`) translations
+- **Nix Flake:** Native Nix and NixOS packaging support (#16)
+
+### Changed
+- **Refreshed UI:** Redesigned Saved Profiles, unified IP configuration forms, and added clearer loading and error feedback
+- **Theming:** Simplified theme customization with an always-available built-in default fallback
+- **Multi-Adapter Wi-Fi:** Improved network handling across multiple Wi-Fi radios and hidden networks
+
+### Security
+- **Hardened Hotspot Permissions:** Isolated privileged hotspot actions behind a dedicated helper with stricter polkit defaults and keyring-backed password storage
+
+### Fixed
+- **Hyprland 0.57+ Compatibility:** Fixed popup layering so clicks inside the panel are no longer intercepted
+- **Dismiss Overlay Theming (#18):** Prevented user GTK4 themes from turning the transparent backdrop opaque
+- **Hotspot Internet Sharing:** Fixed DNS forwarding issues that caused clients to report no internet
+- **System Installs:** Fixed passwordless polkit detection and SELinux contexts on system installs
+- **General Stability:** Improved reliability across VPN editing, rapid toggle interactions, and background refreshes
 
 ## [0.2.0] - 2026-04-29
 
