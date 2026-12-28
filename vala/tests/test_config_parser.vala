@@ -154,5 +154,57 @@ private static int main (string[] args) {
     Test.add_func ("/config/oversize-rejected", test_oversize_config_rejected);
     Test.add_func ("/config/invalid-values-preserve-defaults", test_invalid_values_and_types_preserve_defaults);
     Test.add_func ("/config/deprecated-layer-alias", test_deprecated_layer_key_still_applies);
+    Test.add_func ("/config/xdg-config-dirs-fallback", test_xdg_config_dirs_fallback);
     return Test.run ();
+}
+
+private static void test_xdg_config_dirs_fallback () {
+    string? prev_home = Environment.get_variable ("XDG_CONFIG_HOME");
+    string? prev_dirs = Environment.get_variable ("XDG_CONFIG_DIRS");
+
+    string empty_home = "";
+    string sys_root = "";
+    string app_dir = "";
+    string cfg_path = "";
+
+    try {
+        empty_home = DirUtils.make_tmp ("hynm-xdg-home.XXXXXX");
+        sys_root = DirUtils.make_tmp ("hynm-xdg-sys.XXXXXX");
+        app_dir = Path.build_filename (sys_root, "hypr-network-manager");
+        assert (DirUtils.create_with_parents (app_dir, 0700) == 0);
+        cfg_path = Path.build_filename (app_dir, "config.json");
+        FileUtils.set_contents (cfg_path, "{\"window_width\": 612, \"scan_interval\": 33}");
+
+        Environment.set_variable ("XDG_CONFIG_HOME", empty_home, true);
+        Environment.set_variable ("XDG_CONFIG_DIRS", sys_root, true);
+
+        AppConfig cfg = AppConfig.load (null);
+        assert (cfg.window_width == 612);
+        assert (cfg.scan_interval == 33);
+    } catch (FileError e) {
+        error ("Unable to create XDG config test dirs: %s", e.message);
+    } finally {
+        if (prev_home != null) {
+            Environment.set_variable ("XDG_CONFIG_HOME", prev_home, true);
+        } else {
+            Environment.unset_variable ("XDG_CONFIG_HOME");
+        }
+        if (prev_dirs != null) {
+            Environment.set_variable ("XDG_CONFIG_DIRS", prev_dirs, true);
+        } else {
+            Environment.unset_variable ("XDG_CONFIG_DIRS");
+        }
+        if (cfg_path != "") {
+            FileUtils.remove (cfg_path);
+        }
+        if (app_dir != "") {
+            DirUtils.remove (app_dir);
+        }
+        if (sys_root != "") {
+            DirUtils.remove (sys_root);
+        }
+        if (empty_home != "") {
+            DirUtils.remove (empty_home);
+        }
+    }
 }

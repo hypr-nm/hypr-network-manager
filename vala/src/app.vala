@@ -79,6 +79,18 @@ public class NetworkManager : Gtk.Application {
             return local_css;
         }
 
+        foreach (unowned string sys_dir in Environment.get_system_config_dirs ()) {
+            string candidate = Path.build_filename (
+                sys_dir,
+                "hypr-network-manager",
+                "themes",
+                "base.css"
+            );
+            if (FileUtils.test (candidate, FileTest.EXISTS)) {
+                return candidate;
+            }
+        }
+
         string system_css = get_system_base_css_path ();
         if (FileUtils.test (system_css, FileTest.EXISTS)) {
             return system_css;

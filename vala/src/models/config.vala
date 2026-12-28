@@ -264,7 +264,6 @@ public class AppConfig : Object {
         out string effective_path
     ) {
         string local = get_default_config_path ();
-        string system = get_system_config_path ();
 
         if (explicit_path != null) {
             effective_path = explicit_path;
@@ -276,6 +275,19 @@ public class AppConfig : Object {
             return true;
         }
 
+        foreach (unowned string sys_dir in Environment.get_system_config_dirs ()) {
+            string candidate = Path.build_filename (
+                sys_dir,
+                "hypr-network-manager",
+                "config.json"
+            );
+            if (FileUtils.test (candidate, FileTest.EXISTS)) {
+                effective_path = candidate;
+                return true;
+            }
+        }
+
+        string system = get_system_config_path ();
         if (FileUtils.test (system, FileTest.EXISTS)) {
             effective_path = system;
             return true;
